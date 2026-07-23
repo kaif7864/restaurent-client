@@ -1,0 +1,171 @@
+import React, { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { tableService, RestaurantTable } from '@/services/table.service';
+import { Plus, Users, Utensils, AlertCircle, RefreshCw } from 'lucide-react';
+import { useAuthStore } from '@/stores/authStore';
+import toast from 'react-hot-toast';
+import TableModal from '@/components/modals/TableModal';
+import AddTableModal from '@/components/modals/AddTableModal';
+import { FloorPlanSkeleton } from '@/components/ui/Skeleton';
+
+const STATUS_COLORS = {
+  available: 'bg-status-success-bg border-status-success/30 text-status-success',
+  occupied: 'bg-status-error-bg border-status-error/30 text-status-error',
+  reserved: 'bg-brand-primary/10 border-brand-primary/30 text-brand-primary',
+  payment_pending: 'bg-status-warning-bg border-status-warning/30 text-status-warning',
+  needs_cleaning: 'bg-status-error-bg border-status-error/30 text-status-error',
+  cleaning: 'bg-status-info-bg border-status-info/30 text-status-info',
+};
+
+const TablesPage = () => {
+  const { user } = useAuthStore();
+  const queryClient = useQueryClient();
+  const isManager = user?.role === 'owner' || user?.role === 'manager';
+  const [selectedTable, setSelectedTable] = useState<RestaurantTable | null>(null);
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+
+  const { data: tables = [], isLoading, error } = useQuery({
+    queryKey: ['tables'],
+    queryFn: tableService.getTables,
+  });
+
+  const updateTableMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<RestaurantTable> }) => tableService.updateTable(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tables'] });
+      toast.success('Table updated');
+    },
+    onError: () => toast.error('Failed to update table'),
+  });
+
+  const createTableMutation = useMutation({
+    mutationFn: tableService.createTable,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tables'] });
+      toast.success('Table added');
+    },
+    onError: () => toast.error('Failed to add table'),
+  });
+
+  const deleteTableMutation = useMutation({
+    mutationFn: tableService.deleteTable,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tables'] });
+      toast.success('Table deleted');
+    },
+    onError: () => toast.error('Failed to delete table'),
+  });
+
+  const handleAddTable = (name: string, capacity: number) => {
+    createTableMutation.mutate({ name, capacity, status: 'available' });
+  };
+
+  const handleStatusChange = (id: string, newStatus: string) => {
+    updateTableMutation.mutate({ id, data: { status: newStatus } });
+  };
+
+  const handleDeleteTable = (id: string) => {
+    if (window.confirm('Are you sure you want to delete this table?')) {
+      deleteTableMutation.mutate(id);
+    }
+  };
+
+  return (
+    <div className="h-full flex flex-col p-6 space-y-6 overflow-hidden">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-display font-bold text-content-primary">Floor Plan & Tables</h1>
+          <p className="text-sm text-content-secondary mt-1">Manage seating arrangements and table status</p>
+        </div>
+        
+        {isManager && (
+          <button 
+            onClick={() => setIsAddModalOpen(true)}
+            className="flex items-center gap-2 px-4 py-2 bg-brand-primary text-white rounded-lg hover:bg-brand-secondary transition-colors font-medium shadow-sm"
+          >
+            <Plus className="w-5 h-5" />
+            Add Table
+          </button>
+        )}
+      </div>
+
+      <div className="flex gap-4 p-4 bg-surface-card rounded-xl border border-border-default shadow-sm">
+        {Object.entries(STATUS_COLORS).map(([status, colorClass]) => (
+          <div key={status} className="flex items-center gap-2">
+            <div className={`w-4 h-4 rounded-full border ${colorClass}`} />
+            <span className="text-sm font-medium text-content-secondary capitalize">{status}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* Floor Plan Grid */}
+      <div className="flex-1 bg-surface-bg/50 rounded-2xl border border-border-default p-6 overflow-y-auto custom-scrollbar">
+        {isLoading ? (
+          <FloorPlanSkeleton />
+        ) : error ? (
+          <div className="flex items-center justify-center h-full text-status-error font-medium">
+            Failed to load tables. Please refresh.
+          </div>
+        ) : tables.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-full text-content-muted border-2 border-dashed border-border-default rounded-2xl p-12">
+            <AlertCircle className="w-12 h-12 mb-4 opacity-50" />
+            <p className="text-lg font-medium text-content-primary">No tables added yet</p>
+            {isManager && <p className="text-sm mt-1">Click 'Add Table' to build your floor plan.</p>}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+            {tables.map((table: RestaurantTable) => (
+              <div 
+                key={table.id}
+                onClick={() => setSelectedTable(table)}
+                className={`
+                  relative group cursor-pointer flex flex-col items-center justify-center p-6 rounded-2xl
+                  border-2 transition-all duration-300 shadow-sm
+                  hover:shadow-md hover:scale-[1.02] active:scale-95
+                  ${STATUS_COLORS[table.status as keyof typeof STATUS_COLORS]}
+                `}
+              >
+                <div className="absolute top-3 right-3 flex items-center gap-1 opacity-70">
+                  <Users className="w-4 h-4" />
+                  <span className="text-xs font-bold">{table.capacity}</span>
+                </div>
+                
+                <div className="w-16 h-16 bg-surface-bg rounded-full flex items-center justify-center mb-3 shadow-inner border border-border-default/50">
+                  <Utensils className="w-7 h-7 opacity-70" />
+                </div>
+                
+                <h3 className="text-xl font-bold font-display tracking-tight">{table.name}</h3>
+                <p className="text-xs font-medium uppercase tracking-wider mt-1 opacity-80">{table.status}</p>
+
+                {/* Status Update Overlay hint */}
+                <div className="absolute inset-0 bg-surface-card/90 rounded-xl flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-sm">
+                  <div className="flex flex-col items-center text-content-primary">
+                    <RefreshCw className="w-6 h-6 mb-2" />
+                    <span className="text-sm font-medium">Change Status</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      
+      <TableModal 
+        isOpen={!!selectedTable} 
+        onClose={() => setSelectedTable(null)} 
+        table={selectedTable}
+        onUpdateStatus={handleStatusChange}
+        onDeleteTable={handleDeleteTable}
+        isManager={isManager}
+      />
+      
+      <AddTableModal
+        isOpen={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        onAdd={handleAddTable}
+      />
+    </div>
+  );
+};
+
+export default TablesPage;

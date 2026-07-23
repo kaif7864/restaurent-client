@@ -1,0 +1,157 @@
+:root {
+  /* BRAND — change these to rebrand the entire app */
+  --color-brand-primary:   #E85D26;
+  --color-brand-secondary: #C44D1A;
+  --color-brand-accent:    #F97316;
+  --color-brand-muted:     #FEF3ED;
+
+  /* SURFACE */
+  --color-surface-bg:      #F8F9FA;
+  --color-surface-card:    #FFFFFF;
+  --color-surface-elevated:#FFFFFF;
+  --color-surface-overlay: rgba(0,0,0,0.5);
+  --color-surface-input:   #FFFFFF;
+  --color-surface-hover:   #F1F3F5;
+
+  /* CONTENT */
+  --color-content-primary:  #111827;
+  --color-content-secondary:#374151;
+  --color-content-muted:    #6B7280;
+  --color-content-inverse:  #FFFFFF;
+  --color-content-disabled: #9CA3AF;
+  --color-content-link:     #E85D26;
+
+  /* BORDER */
+  --color-border-default:   #E5E7EB;
+  --color-border-strong:    #D1D5DB;
+  --color-border-focus:     #E85D26;
+  --color-border-error:     #EF4444;
+  --color-border-muted:     #F3F4F6;
+
+  /* STATUS */
+  --color-status-success:    #16A34A;
+  --color-status-success-bg: #F0FDF4;
+  --color-status-warning:    #D97706;
+  --color-status-warning-bg: #FFFBEB;
+  --color-status-error:      #DC2626;
+  --color-status-error-bg:   #FEF2F2;
+  --color-status-info:       #2563EB;
+  --color-status-info-bg:    #EFF6FF;
+
+  /* TABLE STATUS */
+  --color-table-available:    #16A34A;
+  --color-table-available-bg: #F0FDF4;
+  --color-table-occupied:     #DC2626;
+  --color-table-occupied-bg:  #FEF2F2;
+  --color-table-reserved:     #D97706;
+  --color-table-reserved-bg:  #FFFBEB;
+  --color-table-cleaning:     #6B7280;
+  --color-table-cleaning-bg:  #F9FAFB;
+
+  /* SIDEBAR */
+  --color-sidebar-bg:               #1A1A2E;
+  --color-sidebar-border:           #2D2D44;
+  --color-sidebar-item:             #A0AEC0;
+  --color-sidebar-item-hover:       #2D2D44;
+  --color-sidebar-item-active:      #E85D26;
+  --color-sidebar-item-active-text: #FFFFFF;
+
+  /* KDS */
+  --color-kds-bg:              #0F0F0F;
+  --color-kds-card:            #1A1A1A;
+  --color-kds-card-border:     #2D2D2D;
+  --color-kds-new:             #3B82F6;
+  --color-kds-progress:        #F97316;
+  --color-kds-ready:           #22C55E;
+  --color-kds-served:          #4B5563;
+  --color-kds-urgent:          #EF4444;
+  --color-kds-timer-normal:    #22C55E;
+  --color-kds-timer-warning:   #F97316;
+  --color-kds-timer-critical:  #EF4444;
+  --color-kds-text:            #F9FAFB;
+  --color-kds-text-muted:      #9CA3AF;
+
+  /* SHADOWS */
+  --shadow-card:     0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.06);
+  --shadow-elevated: 0 4px 6px rgba(0,0,0,0.07), 0 2px 4px rgba(0,0,0,0.06);
+  --shadow-modal:    0 20px 25px rgba(0,0,0,0.10), 0 10px 10px rgba(0,0,0,0.04);
+}
+
+.dark {
+  /* BRAND */
+  --color-brand-primary:   #F97316;
+  --color-brand-secondary: #EA580C;
+  --color-brand-accent:    #FB923C;
+  --color-brand-muted:     #431407;
+
+  /* SURFACE */
+  --color-surface-bg:      #0F0F0F;
+  --color-surface-card:    #1A1A1A;
+  --color-surface-elevated:#232323;
+  --color-surface-overlay: rgba(0,0,0,0.7);
+  --color-surface-input:   #1A1A1A;
+  --color-surface-hover:   #2D2D2D;
+
+  /* CONTENT */
+  --color-content-primary:  #F9FAFB;
+  --color-content-secondary:#D1D5DB;
+  --color-content-muted:    #9CA3AF;
+  --color-content-inverse:  #111827;
+  --color-content-disabled: #4B5563;
+  --color-content-link:     #F97316;
+
+  /* BORDER */
+  --color-border-default:   #2D2D2D;
+  --color-border-strong:    #404040;
+  --color-border-focus:     #F97316;
+  --color-border-error:     #EF4444;
+  --color-border-muted:     #1F1F1F;
+
+  /* STATUS */
+  --color-status-success:    #22C55E;
+  --color-status-success-bg: #052E16;
+  --color-status-warning:    #FBBF24;
+  --color-status-warning-bg: #1C1400;
+  --color-status-error:      #F87171;
+  --color-status-error-bg:   #2D0000;
+  --color-status-info:       #60A5FA;
+  --color-status-info-bg:    #0C1A3E;
+
+  /* TABLE STATUS */
+  --color-table-available:    #22C55E;
+  --color-table-available-bg: #052E16;
+  --color-table-occupied:     #F87171;
+  --color-table-occupied-bg:  #2D0000;
+  --color-table-reserved:     #FBBF24;
+  --color-table-reserved-bg:  #1C1400;
+  --color-table-cleaning:     #9CA3AF;
+  --color-table-cleaning-bg:  #1F1F1F;
+
+  /* SIDEBAR */
+  --color-sidebar-bg:               #111111;
+  --color-sidebar-border:           #1F1F1F;
+  --color-sidebar-item:             #9CA3AF;
+  --color-sidebar-item-hover:       #1F1F1F;
+  --color-sidebar-item-active:      #F97316;
+  --color-sidebar-item-active-text: #FFFFFF;
+
+  /* KDS */
+  --color-kds-bg:              #0F0F0F;
+  --color-kds-card:            #1A1A1A;
+  --color-kds-card-border:     #2D2D2D;
+  --color-kds-new:             #3B82F6;
+  --color-kds-progress:        #F97316;
+  --color-kds-ready:           #22C55E;
+  --color-kds-served:          #4B5563;
+  --color-kds-urgent:          #EF4444;
+  --color-kds-timer-normal:    #22C55E;
+  --color-kds-timer-warning:   #F97316;
+  --color-kds-timer-critical:  #EF4444;
+  --color-kds-text:            #F9FAFB;
+  --color-kds-text-muted:      #9CA3AF;
+
+  /* SHADOWS */
+  --shadow-card:     0 1px 3px rgba(0,0,0,0.4), 0 1px 2px rgba(0,0,0,0.3);
+  --shadow-elevated: 0 4px 6px rgba(0,0,0,0.4), 0 2px 4px rgba(0,0,0,0.3);
+  --shadow-modal:    0 20px 25px rgba(0,0,0,0.6), 0 10px 10px rgba(0,0,0,0.4);
+}

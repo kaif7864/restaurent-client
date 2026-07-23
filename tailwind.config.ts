@@ -1,0 +1,106 @@
+/** @type {import('tailwindcss').Config} */
+export default {
+  darkMode: 'class',
+  content: [
+    './index.html',
+    './src/**/*.{js,ts,jsx,tsx}',
+  ],
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['Inter', 'sans-serif'],
+        display: ['Outfit', 'sans-serif'],
+        mono: ['JetBrains Mono', 'monospace'],
+      },
+      colors: {
+        brand: {
+          primary: 'var(--color-brand-primary)',
+          secondary: 'var(--color-brand-secondary)',
+          accent: 'var(--color-brand-accent)',
+          muted: 'var(--color-brand-muted)',
+        },
+        surface: {
+          bg: 'var(--color-surface-bg)',
+          card: 'var(--color-surface-card)',
+          elevated: 'var(--color-surface-elevated)',
+          overlay: 'var(--color-surface-overlay)',
+          input: 'var(--color-surface-input)',
+          hover: 'var(--color-surface-hover)',
+        },
+        content: {
+          primary: 'var(--color-content-primary)',
+          secondary: 'var(--color-content-secondary)',
+          muted: 'var(--color-content-muted)',
+          inverse: 'var(--color-content-inverse)',
+          disabled: 'var(--color-content-disabled)',
+          link: 'var(--color-content-link)',
+        },
+        border: {
+          default: 'var(--color-border-default)',
+          strong: 'var(--color-border-strong)',
+          focus: 'var(--color-border-focus)',
+          error: 'var(--color-border-error)',
+          muted: 'var(--color-border-muted)',
+        },
+        status: {
+          success: 'var(--color-status-success)',
+          'success-bg': 'var(--color-status-success-bg)',
+          warning: 'var(--color-status-warning)',
+          'warning-bg': 'var(--color-status-warning-bg)',
+          error: 'var(--color-status-error)',
+          'error-bg': 'var(--color-status-error-bg)',
+          info: 'var(--color-status-info)',
+          'info-bg': 'var(--color-status-info-bg)',
+        },
+        table: {
+          available: 'var(--color-table-available)',
+          'available-bg': 'var(--color-table-available-bg)',
+          occupied: 'var(--color-table-occupied)',
+          'occupied-bg': 'var(--color-table-occupied-bg)',
+          reserved: 'var(--color-table-reserved)',
+          'reserved-bg': 'var(--color-table-reserved-bg)',
+          cleaning: 'var(--color-table-cleaning)',
+          'cleaning-bg': 'var(--color-table-cleaning-bg)',
+        },
+        kds: {
+          bg: 'var(--color-kds-bg)',
+          card: 'var(--color-kds-card)',
+          'card-border': 'var(--color-kds-card-border)',
+          new: 'var(--color-kds-new)',
+          progress: 'var(--color-kds-progress)',
+          ready: 'var(--color-kds-ready)',
+          served: 'var(--color-kds-served)',
+          urgent: 'var(--color-kds-urgent)',
+          'timer-normal': 'var(--color-kds-timer-normal)',
+          'timer-warning': 'var(--color-kds-timer-warning)',
+          'timer-critical': 'var(--color-kds-timer-critical)',
+          text: 'var(--color-kds-text)',
+          'text-muted': 'var(--color-kds-text-muted)',
+        },
+        sidebar: {
+          bg: 'var(--color-sidebar-bg)',
+          border: 'var(--color-sidebar-border)',
+          item: 'var(--color-sidebar-item)',
+          'item-hover': 'var(--color-sidebar-item-hover)',
+          'item-active': 'var(--color-sidebar-item-active)',
+          'item-active-text': 'var(--color-sidebar-item-active-text)',
+        },
+      },
+      boxShadow: {
+        'card': 'var(--shadow-card)',
+        'elevated': 'var(--shadow-elevated)',
+        'modal': 'var(--shadow-modal)',
+      },
+      keyframes: {
+        shimmer: {
+          '0%': { backgroundPosition: '200% center' },
+          '100%': { backgroundPosition: '-200% center' },
+        },
+      },
+      animation: {
+        shimmer: 'shimmer 2.5s infinite linear',
+      },
+    },
+  },
+  plugins: [],
+}

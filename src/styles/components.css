@@ -1,0 +1,50 @@
+@layer components {
+  /* 
+    GLOBAL UI SIZES & STYLES 
+    Adjusting sizes here will change them everywhere in the app.
+  */
+
+  /* Buttons */
+  .ui-button {
+    @apply inline-flex items-center justify-center rounded-lg font-medium transition-all focus:outline-none focus:ring-2 focus:ring-brand-primary disabled:opacity-70 disabled:cursor-not-allowed;
+  }
+  .ui-button-sm {
+    @apply h-8 px-3 text-sm;
+  }
+  .ui-button-md {
+    @apply h-10 px-4 py-2 text-sm;
+  }
+  .ui-button-lg {
+    @apply h-12 px-6 py-3 text-base;
+  }
+
+  /* Inputs */
+  .ui-input {
+    @apply w-full bg-surface-input border border-border-strong rounded-lg text-content-primary focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-brand-primary transition-all disabled:opacity-70 disabled:bg-surface-bg;
+  }
+  .ui-input-sm {
+    @apply h-8 px-3 text-sm;
+  }
+  .ui-input-md {
+    @apply h-10 px-4 py-2 text-sm;
+  }
+  .ui-input-lg {
+    @apply h-12 px-5 py-3 text-base;
+  }
+
+  /* Cards */
+  .ui-card {
+    @apply bg-surface-card rounded-2xl border border-border-default shadow-card overflow-hidden;
+  }
+  .ui-card-padding {
+    @apply p-6;
+  }
+
+  /* Modals */
+  .ui-modal-overlay {
+    @apply fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4;
+  }
+  .ui-modal-content {
+    @apply bg-surface-card rounded-2xl shadow-modal border border-border-default w-full max-w-lg max-h-[90vh] flex flex-col;
+  }
+}
