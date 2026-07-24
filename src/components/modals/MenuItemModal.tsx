@@ -18,6 +18,7 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({ isOpen, onClose, onSucces
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState<number | ''>('');
+  const [costPrice, setCostPrice] = useState<number | ''>('');
   const [imageUrl, setImageUrl] = useState('');
   const [imageMode, setImageMode] = useState<'url' | 'upload'>('url');
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -60,6 +61,7 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({ isOpen, onClose, onSucces
         setName(editingItem.name);
         setDescription(editingItem.description || '');
         setPrice(editingItem.price);
+        setCostPrice((editingItem as any).costPrice || '');
         setImageUrl(editingItem.imageUrl || '');
         setCategoryId(editingItem.categoryId);
         setType(editingItem.metadata?.type || 'veg');
@@ -68,6 +70,7 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({ isOpen, onClose, onSucces
         setName('');
         setDescription('');
         setPrice('');
+        setCostPrice('');
         setImageUrl('');
         setCategoryId('');
         setType('veg');
@@ -96,6 +99,7 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({ isOpen, onClose, onSucces
           name,
           description,
           price: Number(price),
+          costPrice: costPrice ? Number(costPrice) : 0,
           categoryId,
           imageUrl,
           isAvailable: editingItem ? editingItem.isAvailable : true,
@@ -107,6 +111,7 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({ isOpen, onClose, onSucces
           name,
           description,
           price: Number(price),
+          costPrice: costPrice ? Number(costPrice) : 0,
           categoryId,
           imageUrl,
           isAvailable: true,
@@ -187,6 +192,18 @@ const MenuItemModal: React.FC<MenuItemModalProps> = ({ isOpen, onClose, onSucces
                 placeholder="0.00"
                 value={price}
                 onChange={(e) => setPrice(e.target.value ? Number(e.target.value) : '')}
+              />
+            </div>
+            
+            <div>
+              <label className="block text-sm font-medium text-content-secondary mb-1">Cost Price (COGS) (₹)</label>
+              <input
+                type="number"
+                min="0"
+                className="ui-input ui-input-md"
+                placeholder="0.00"
+                value={costPrice}
+                onChange={(e) => setCostPrice(e.target.value ? Number(e.target.value) : '')}
               />
             </div>
 

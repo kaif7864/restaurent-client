@@ -12,6 +12,8 @@ export interface CartItem {
   menuItem: MenuItem;
   quantity: number;
   notes?: string;
+  seatNumber?: number;
+  course?: 'starter' | 'main' | 'dessert';
   selectedModifiers?: CartItemModifier[];
 }
 
@@ -24,10 +26,12 @@ interface POSState {
   // Actions
   setOrderType: (type: 'dine_in' | 'takeout' | 'delivery') => void;
   setTableId: (id: string | null) => void;
-  addItem: (item: MenuItem, modifiers?: CartItemModifier[]) => void;
+  addItem: (item: MenuItem, modifiers?: CartItemModifier[], seatNumber?: number, course?: 'starter' | 'main' | 'dessert') => void;
   removeItem: (cartItemId: string) => void;
   updateQuantity: (cartItemId: string, quantity: number) => void;
   updateNotes: (cartItemId: string, notes: string) => void;
+  updateSeatNumber: (cartItemId: string, seatNumber: number) => void;
+  updateCourse: (cartItemId: string, course: 'starter' | 'main' | 'dessert') => void;
   clearCart: () => void;
   
   // Computed values
@@ -46,10 +50,10 @@ export const usePOSStore = create<POSState>((set, get) => ({
   
   setTableId: (id) => set({ tableId: id }),
 
-  addItem: (menuItem, modifiers) => set((state) => {
-    // Check if item already exists WITHOUT special notes and with SAME modifiers
+  addItem: (menuItem, modifiers, seatNumber, course = 'main') => set((state) => {
+    // Check if item already exists WITHOUT special notes and with SAME modifiers and SAME seat and SAME course
     const existingIndex = state.cart.findIndex(i => {
-      if (i.menuItem.id !== menuItem.id || i.notes) return false;
+      if (i.menuItem.id !== menuItem.id || i.notes || i.seatNumber !== seatNumber || i.course !== course) return false;
       const m1 = JSON.stringify(i.selectedModifiers || []);
       const m2 = JSON.stringify(modifiers || []);
       return m1 === m2;
@@ -67,7 +71,9 @@ export const usePOSStore = create<POSState>((set, get) => ({
         id: crypto.randomUUID(),
         menuItem,
         quantity: 1,
-        selectedModifiers: modifiers
+        selectedModifiers: modifiers,
+        seatNumber,
+        course
       }]
     };
   }),
@@ -90,6 +96,18 @@ export const usePOSStore = create<POSState>((set, get) => ({
   updateNotes: (cartItemId, notes) => set((state) => ({
     cart: state.cart.map(item => 
       item.id === cartItemId ? { ...item, notes } : item
+    )
+  })),
+
+  updateSeatNumber: (cartItemId, seatNumber) => set((state) => ({
+    cart: state.cart.map(item => 
+      item.id === cartItemId ? { ...item, seatNumber } : item
+    )
+  })),
+
+  updateCourse: (cartItemId, course) => set((state) => ({
+    cart: state.cart.map(item => 
+      item.id === cartItemId ? { ...item, course } : item
     )
   })),
 

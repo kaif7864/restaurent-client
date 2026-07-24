@@ -3,42 +3,54 @@ import { usePOSStore } from '@/stores/posStore';
 import { Button } from '@/components/ui/Button';
 import { Minus, Plus, Trash2, Receipt, AlertCircle } from 'lucide-react';
 import api from '@/services/api';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
+import TableSelectorModal from '@/components/modals/TableSelectorModal';
+import toast from 'react-hot-toast';
 
 const POSCart = () => {
-  const { cart, getSubtotal, getTax, getTotal, updateQuantity, clearCart, orderType, setOrderType } = usePOSStore();
+  const { cart, getSubtotal, getTax, getTotal, updateQuantity, updateSeatNumber, updateCourse, clearCart, orderType, setOrderType } = usePOSStore();
   const [loading, setLoading] = React.useState(false);
+  const [isTableModalOpen, setIsTableModalOpen] = React.useState(false);
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const { user } = useAuthStore();
   
   const tableId = searchParams.get('tableId');
   const tableName = searchParams.get('tableName');
+  const sessionId = searchParams.get('sessionId');
   const isManager = user?.role === 'owner' || user?.role === 'manager';
 
   const handlePlaceOrder = async () => {
     if (cart.length === 0) return;
+    if (orderType === 'dine_in' && !tableId) {
+      setIsTableModalOpen(true);
+      return;
+    }
     setLoading(true);
     try {
       await api.post('/orders', {
         tableId,
+        sessionId,
         orderType,
         initialStatus: isManager ? 'sent' : 'pending_approval',
         items: cart.map(c => ({
           itemId: c.menuItem.id,
           quantity: c.quantity,
           notes: c.notes,
+          seatNumber: c.seatNumber,
+          course: c.course || 'main',
           metadata: c.selectedModifiers ? { modifiers: c.selectedModifiers } : undefined
         }))
       });
       clearCart();
       if (isManager) {
-        alert('Order successfully sent to kitchen!');
+        toast.success('Order successfully sent to kitchen!', { duration: 4000 });
       } else {
-        alert('Order submitted for Manager Approval!');
+        toast.success('Order submitted for Manager Approval!', { duration: 4000 });
       }
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to place order');
+      toast.error(err.response?.data?.message || 'Failed to place order');
     } finally {
       setLoading(false);
     }
@@ -127,6 +139,40 @@ const POSCart = () => {
                     <Plus className="w-3.5 h-3.5" />
                   </button>
                 </div>
+                
+                {/* Options row */}
+                <div className="flex items-center justify-between mt-2 gap-2">
+                  {/* Seat Selector */}
+                  {tableName && (
+                    <div className="flex items-center gap-1">
+                      <span className="text-[10px] uppercase font-bold text-content-muted">Seat:</span>
+                      <select
+                        value={item.seatNumber || ''}
+                        onChange={(e) => updateSeatNumber(item.id, Number(e.target.value))}
+                        className="text-[10px] font-medium bg-surface-input border border-border-strong rounded-md py-1 px-1 focus:outline-none focus:border-brand-primary h-6"
+                      >
+                        <option value="">Table</option>
+                        {[1, 2, 3, 4, 5, 6, 7, 8].map(num => (
+                          <option key={num} value={num}>{num}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {/* Course Selector */}
+                  <div className="flex items-center gap-1">
+                    <span className="text-[10px] uppercase font-bold text-content-muted">Course:</span>
+                    <select
+                      value={item.course || 'main'}
+                      onChange={(e) => updateCourse(item.id, e.target.value as any)}
+                      className="text-[10px] font-medium bg-surface-input border border-border-strong rounded-md py-1 px-1 focus:outline-none focus:border-brand-primary h-6"
+                    >
+                      <option value="starter">Starter</option>
+                      <option value="main">Main</option>
+                      <option value="dessert">Dessert</option>
+                    </select>
+                  </div>
+                </div>
               </div>
             </div>
             );
@@ -168,6 +214,19 @@ const POSCart = () => {
           {isManager ? 'Send to Kitchen' : 'Send for Approval'}
         </Button>
       </div>
+
+      <TableSelectorModal 
+        isOpen={isTableModalOpen} 
+        onClose={() => setIsTableModalOpen(false)} 
+        onSelect={(id, name) => {
+          setIsTableModalOpen(false);
+          // Update URL to preserve selection
+          const params = new URLSearchParams(searchParams);
+          params.set('tableId', id);
+          params.set('tableName', name);
+          navigate(`/pos?${params.toString()}`);
+        }} 
+      />
     </div>
   );
 };

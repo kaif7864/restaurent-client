@@ -1,15 +1,7 @@
 import api from './api';
 
-export interface RestaurantTable {
-  id: string;
-  restaurantId: string;
-  name: string;
-  capacity: number;
-  status: 'available' | 'occupied' | 'reserved' | 'cleaning';
-  metadata: any;
-  createdAt: string;
-  updatedAt: string;
-}
+import { RestaurantTable } from '@/types/table.types';
+export type { RestaurantTable }; // Re-export just in case other files still import from here for now, but we will fix them too.
 
 export const tableService = {
   getTables: async () => {

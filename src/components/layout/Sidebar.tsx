@@ -13,32 +13,48 @@ import {
   BarChart2,
   CalendarClock,
   ClipboardList,
-  CreditCard
+  CreditCard,
+  Package,
+  ShieldAlert
 } from 'lucide-react';
 
 type NavItem = { name: string; path: string; icon: React.ReactElement };
 
 const ALL_NAV_ITEMS: NavItem[] = [
   { name: 'Dashboard',    path: '/dashboard',     icon: <LayoutDashboard className="w-5 h-5" /> },
+  { name: 'Profit & Loss',path: '/profit-loss',   icon: <BarChart2 className="w-5 h-5" /> },
+  { name: 'Tax Report',   path: '/tax-report',    icon: <BarChart2 className="w-5 h-5" /> },
   { name: 'Menu',         path: '/menu',          icon: <MenuSquare className="w-5 h-5" /> },
   { name: 'Tables',       path: '/tables',        icon: <LayoutGrid className="w-5 h-5" /> },
   { name: 'POS',          path: '/pos',           icon: <ShoppingCart className="w-5 h-5" /> },
   { name: 'Order Status', path: '/order-status',  icon: <ClipboardList className="w-5 h-5" /> },
+  { name: 'Order History',path: '/order-history', icon: <ClipboardList className="w-5 h-5" /> },
   { name: 'Checkout',     path: '/checkout',      icon: <CreditCard className="w-5 h-5" /> },
   ...(APP_CONFIG.features.reservations ? [{ name: 'Reservations', path: '/reservations', icon: <CalendarClock className="w-5 h-5" /> }] : []),
+  ...(APP_CONFIG.features.reservations ? [{ name: 'Waitlist', path: '/waitlist', icon: <Users className="w-5 h-5" /> }] : []),
+  ...(APP_CONFIG.features.inventory ? [{ name: 'Inventory', path: '/inventory', icon: <Package className="w-5 h-5" /> }] : []),
+  { name: 'Suppliers',    path: '/suppliers',     icon: <Package className="w-5 h-5" /> },
+  { name: 'Transactions', path: '/transactions',  icon: <BarChart2 className="w-5 h-5" /> },
+  { name: 'Audit Logs',   path: '/audit-logs',    icon: <ShieldAlert className="w-5 h-5" /> },
   { name: 'Staff',        path: '/staff',         icon: <Users className="w-5 h-5" /> },
-  { name: 'Analytics',    path: '/analytics',     icon: <BarChart2 className="w-5 h-5" /> },
+  { name: 'Payroll',      path: '/payroll',       icon: <CreditCard className="w-5 h-5" /> },
+  { name: 'Schedule',     path: '/schedule',      icon: <CalendarClock className="w-5 h-5" /> },
+  { name: 'Attendance',   path: '/attendance',    icon: <Users className="w-5 h-5" /> },
+  { name: 'Feedback',     path: '/feedback',      icon: <ClipboardList className="w-5 h-5" /> },
+  { name: 'My Orders',    path: '/my-orders',     icon: <ShoppingCart className="w-5 h-5" /> },
+  { name: 'Tips',         path: '/tips',          icon: <CreditCard className="w-5 h-5" /> },
   { name: 'Settings',     path: '/settings',      icon: <Settings className="w-5 h-5" /> },
 ];
 
 // What each role can see in the manager dashboard sidebar
 const ROLE_NAV_MAP: Record<string, string[]> = {
-  owner:   ['Dashboard', 'Menu', 'Tables', 'POS', 'Order Status', 'Checkout', 'Reservations', 'Staff', 'Analytics', 'Settings'],
-  manager: ['Dashboard', 'Menu', 'Tables', 'POS', 'Order Status', 'Checkout', 'Reservations', 'Staff', 'Settings'],
-  waiter:  ['Tables', 'POS', 'Order Status'],
-  host:    ['Tables', 'Reservations'],
-  cashier: ['Checkout', 'Order Status'],
+  owner:   ['Dashboard', 'Profit & Loss', 'Tax Report', 'Menu', 'Tables', 'Order History', 'Reservations', 'Inventory', 'Suppliers', 'Transactions', 'Audit Logs', 'Staff', 'Payroll', 'Settings'],
+  manager: ['Dashboard', 'Menu', 'Tables', 'POS', 'Order Status', 'Order History', 'Checkout', 'Reservations', 'Inventory', 'Transactions', 'Audit Logs', 'Staff', 'Schedule', 'Attendance', 'Feedback'],
+  waiter:  ['Tables', 'POS', 'Order Status', 'My Orders', 'Tips'],
+  host:    ['Tables', 'Reservations', 'Waitlist'],
+  cashier: ['Checkout', 'Transactions'],
   busser:  ['Tables'],
+  expo:    ['Order Status'],
 };
 
 const Sidebar = () => {

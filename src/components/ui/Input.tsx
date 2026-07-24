@@ -1,13 +1,14 @@
 import React from 'react';
 
-interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
+export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   error?: string;
-  size?: 'sm' | 'md' | 'lg';
+  inputSize?: 'sm' | 'md' | 'lg';
+  fullWidth?: boolean;
 }
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className = '', label, error, size = 'md', ...props }, ref) => {
+  ({ className = '', label, error, inputSize = 'md', ...props }, ref) => {
     return (
       <div className="w-full">
         {label && (
@@ -17,7 +18,12 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         )}
         <input
           ref={ref}
-          className={`ui-input ui-input-${size} ${error ? 'border-status-error focus:ring-status-error/20' : ''} ${className}`}
+          className={`
+              w-full bg-surface-input text-content-primary rounded-xl border border-border-default focus:border-brand-primary focus:ring-1 focus:ring-brand-primary outline-none transition-all
+              ${inputSize === 'sm' ? 'px-3 py-1.5 text-sm' : ''}
+              ${inputSize === 'md' ? 'px-4 py-2.5 text-base' : ''}
+              ${inputSize === 'lg' ? 'px-4 py-3 text-lg' : ''}
+              ${error ? 'border-status-error focus:border-status-error focus:ring-status-error' : ''} ${className}`}
           {...props}
         />
         {error && (

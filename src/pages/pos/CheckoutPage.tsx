@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/services/api';
-import { CreditCard, Banknote, Landmark, CheckCircle, Search, Clock, ChevronRight, Receipt } from 'lucide-react';
+import { CreditCard, Banknote, Landmark, CheckCircle, Search, Clock, ChevronRight, Receipt, ArrowRightLeft } from 'lucide-react';
 import { APP_CONFIG } from '@/config/app.config';
+import TransferTableModal from '@/components/modals/TransferTableModal';
+import CashfreeModal from '@/components/modals/CashfreeModal';
 
 const formatCurrency = (amount: number) => {
   return `${APP_CONFIG.currencySymbol}${Number(amount).toFixed(2)}`;
@@ -14,6 +16,14 @@ const CheckoutPage = () => {
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'upi'>('cash');
   const [paymentAmount, setPaymentAmount] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
+  
+  const [discountPercent, setDiscountPercent] = useState<string>('');
+  const [tipAmount, setTipAmount] = useState<string>('');
+
+  const [selectedItemsForPayment, setSelectedItemsForPayment] = useState<Set<string>>(new Set());
+
+  const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
+  const [isCashfreeModalOpen, setIsCashfreeModalOpen] = useState(false);
 
   const { data: activeSessions = [], isLoading } = useQuery({
     queryKey: ['activeSessions'],
@@ -23,9 +33,35 @@ const CheckoutPage = () => {
     }
   });
 
+  const { data: allActiveOrders = [] } = useQuery({
+    queryKey: ['activeOrders'],
+    queryFn: async () => {
+      const res = await api.get('/orders?type=all');
+      return res.data.data;
+    }
+  });
+
+  const payDirectOrder = useMutation({
+    mutationFn: async (data: { orderId: string, amount: number, method: string }) => {
+      return api.post(`/orders/${data.orderId}/pay`, {
+        amount: data.amount,
+        method: data.method
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['activeOrders'] });
+      setSelectedSessionId(null);
+    }
+  });
+
+  const directOrders = allActiveOrders.filter((o: any) => !o.sessionId);
+
   const generateBill = useMutation({
-    mutationFn: async (sessionId: string) => {
-      return api.post(`/sessions/${sessionId}/bill`);
+    mutationFn: async (data: { sessionId: string, discount: number, tip: number }) => {
+      return api.post(`/sessions/${data.sessionId}/bill`, {
+        discount: data.discount,
+        tip: data.tip
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['activeSessions'] });
@@ -46,20 +82,56 @@ const CheckoutPage = () => {
   });
 
   const selectedSession = activeSessions.find((s: any) => s.id === selectedSessionId);
+  const selectedDirectOrder = directOrders.find((o: any) => o.id === selectedSessionId);
+  
   const activeBill = selectedSession?.bills?.[0]; // Get the generated bill if it exists
 
-  const sessionTotal = activeBill ? Number(activeBill.total) : selectedSession?.orders?.reduce((sum: number, o: any) => sum + Number(o.total), 0) || 0;
-  const sessionSubtotal = activeBill ? Number(activeBill.subtotal) : selectedSession?.orders?.reduce((sum: number, o: any) => sum + Number(o.subtotal), 0) || 0;
-  const sessionTax = activeBill ? Number(activeBill.taxTotal) : selectedSession?.orders?.reduce((sum: number, o: any) => sum + Number(o.taxTotal), 0) || 0;
+  const sessionTotal = selectedDirectOrder ? Number(selectedDirectOrder.total) : (activeBill ? Number(activeBill.total) : selectedSession?.orders?.reduce((sum: number, o: any) => sum + Number(o.total), 0) || 0);
+  const sessionSubtotal = selectedDirectOrder ? Number(selectedDirectOrder.subtotal) : (activeBill ? Number(activeBill.subtotal) : selectedSession?.orders?.reduce((sum: number, o: any) => sum + Number(o.subtotal), 0) || 0);
+  const sessionTax = selectedDirectOrder ? Number(selectedDirectOrder.taxTotal) : (activeBill ? Number(activeBill.taxTotal) : selectedSession?.orders?.reduce((sum: number, o: any) => sum + Number(o.taxTotal), 0) || 0);
   
   const totalPaid = activeBill?.payments?.filter((p:any) => p.status === 'completed').reduce((sum: number, p: any) => sum + Number(p.amount), 0) || 0;
   const remainingAmount = Math.max(0, sessionTotal - totalPaid);
 
+  const toggleItemSelection = (itemId: string, itemPrice: number, checked: boolean) => {
+    const newSet = new Set(selectedItemsForPayment);
+    if (checked) {
+      newSet.add(itemId);
+    } else {
+      newSet.delete(itemId);
+    }
+    setSelectedItemsForPayment(newSet);
+    
+    // Auto-update payment amount based on selection
+    if (newSet.size > 0) {
+      // Calculate total of selected items
+      let selectedTotal = 0;
+      if (selectedSession) {
+        selectedSession?.orders?.forEach((o: any) => {
+          o.items?.forEach((i: any) => {
+            if (newSet.has(i.id)) {
+              selectedTotal += Number(i.totalPrice) * (1 + APP_CONFIG.taxRate); // Include tax approximation
+            }
+          });
+        });
+      } else if (selectedDirectOrder) {
+        selectedDirectOrder?.items?.forEach((i: any) => {
+          if (newSet.has(i.id)) {
+            selectedTotal += Number(i.totalPrice) * (1 + APP_CONFIG.taxRate);
+          }
+        });
+      }
+      setPaymentAmount(Math.min(selectedTotal, remainingAmount).toFixed(2));
+    } else {
+      setPaymentAmount(remainingAmount.toFixed(2));
+    }
+  };
+
   React.useEffect(() => {
-    if (activeBill && selectedSessionId) {
+    if ((activeBill || selectedDirectOrder) && selectedSessionId) {
       setPaymentAmount(remainingAmount.toString());
     }
-  }, [activeBill?.id, selectedSessionId, remainingAmount]);
+  }, [activeBill?.id, selectedDirectOrder?.id, selectedSessionId, remainingAmount]);
   
   const filteredSessions = activeSessions.filter((s: any) => {
     const tableName = (s.table?.name || '').toLowerCase();
@@ -98,7 +170,8 @@ const CheckoutPage = () => {
               <p className="text-content-secondary">No active table sessions.</p>
             </div>
           ) : (
-            filteredSessions.map((session: any) => {
+            <>
+            {filteredSessions.map((session: any) => {
               const total = session.bills?.length > 0 ? Number(session.bills[0].total) : session.orders.reduce((sum: number, o: any) => sum + Number(o.total), 0);
               
               return (
@@ -129,23 +202,54 @@ const CheckoutPage = () => {
                   </div>
                 </button>
               )
-            })
+            })}
+            
+            {directOrders.filter((o: any) => o.orderNumber?.toLowerCase().includes(searchQuery.toLowerCase())).map((order: any) => {
+              return (
+                <button
+                  key={order.id}
+                  onClick={() => setSelectedSessionId(order.id)}
+                  className={`w-full text-left p-3 rounded-lg border transition-all ${
+                    selectedSessionId === order.id 
+                      ? 'bg-brand-primary/10 border-brand-primary shadow-sm' 
+                      : 'bg-surface-bg border-border-default hover:border-content-muted'
+                  }`}
+                >
+                  <div className="flex justify-between items-start mb-2">
+                    <div>
+                      <span className="font-bold text-content-primary">Order {order.orderNumber}</span>
+                      <span className="ml-2 text-xs px-2 py-0.5 rounded-full bg-surface-elevated text-content-secondary border border-border-default uppercase">
+                        {order.orderType?.replace('_', ' ')}
+                      </span>
+                    </div>
+                    <span className="text-sm font-semibold text-brand-primary">
+                      {formatCurrency(Number(order.total))}
+                    </span>
+                  </div>
+                  <div className="flex items-center text-xs text-content-muted">
+                    <Clock className="w-3 h-3 mr-1" />
+                    {new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </div>
+                </button>
+              )
+            })}
+            </>
           )}
         </div>
       </div>
 
       {/* RIGHT: Payment Panel */}
       <div className="flex-1 flex flex-col bg-surface-card rounded-xl border border-border-default overflow-hidden shadow-card">
-        {selectedSession ? (
+        {(selectedSession || selectedDirectOrder) ? (
           <div className="flex flex-col h-full">
             {/* Header */}
             <div className="p-6 border-b border-border-default flex justify-between items-center bg-surface-elevated">
               <div>
                 <h2 className="text-2xl font-display font-bold text-content-primary">
-                  Table {selectedSession.table?.name}
+                  {selectedSession ? `Table ${selectedSession.table?.name}` : `Direct Order ${selectedDirectOrder?.orderNumber}`}
                 </h2>
                 <p className="text-content-secondary mt-1">
-                  Session #{selectedSession.id.slice(0, 8).toUpperCase()} • {selectedSession.orders?.length || 0} Orders
+                  {selectedSession ? `Session #${selectedSession.id.slice(0, 8).toUpperCase()} • ${selectedSession.orders?.length || 0} Orders` : `Takeout / Delivery`}
                 </p>
               </div>
               <div className="text-right">
@@ -166,13 +270,24 @@ const CheckoutPage = () => {
               <h3 className="text-sm font-bold text-content-primary uppercase tracking-wider mb-4">Ordered Items</h3>
               
               <div className="space-y-6">
-                {selectedSession.orders?.map((order: any, idx: number) => (
+                {(selectedSession ? selectedSession.orders : [selectedDirectOrder]).map((order: any, idx: number) => (
                   <div key={order.id} className="space-y-2">
                     <h4 className="text-xs font-bold text-content-secondary uppercase tracking-wider">Order #{order.orderNumber || idx + 1}</h4>
                     {order.items?.map((item: any) => (
                       <div key={item.id} className="flex justify-between items-center p-3 bg-surface-card rounded-lg border border-border-default">
-                        <div>
-                          <p className="font-medium text-content-primary">{item.quantity}x {item.item.name}</p>
+                        <div className="flex items-center gap-3">
+                          {(activeBill || selectedDirectOrder) && (
+                            <input 
+                              type="checkbox" 
+                              checked={selectedItemsForPayment.has(item.id)}
+                              onChange={(e) => toggleItemSelection(item.id, Number(item.totalPrice), e.target.checked)}
+                              className="w-4 h-4 text-brand-primary rounded border-border-strong focus:ring-brand-primary"
+                            />
+                          )}
+                          <div>
+                            <p className="font-medium text-content-primary">{item.quantity}x {item.item?.name}</p>
+                            {item.seatNumber && <p className="text-[10px] text-content-muted">Seat {item.seatNumber}</p>}
+                          </div>
                         </div>
                         <span className="font-medium text-content-primary">{formatCurrency(item.totalPrice)}</span>
                       </div>
@@ -215,15 +330,59 @@ const CheckoutPage = () => {
 
             {/* Payment Actions */}
             <div className="p-6 bg-surface-card">
-              {!activeBill ? (
-                <button
-                  onClick={() => generateBill.mutate(selectedSession.id)}
-                  disabled={generateBill.isPending}
-                  className="w-full py-4 bg-surface-elevated hover:bg-border-default text-content-primary rounded-xl font-bold text-lg border-2 border-border-default transition-colors flex items-center justify-center disabled:opacity-50"
-                >
-                  {generateBill.isPending ? 'Generating...' : 'Generate Final Bill'}
-                  {!generateBill.isPending && <Receipt className="w-5 h-5 ml-2" />}
-                </button>
+              {(!activeBill && !selectedDirectOrder) ? (
+                <div className="flex flex-col gap-4">
+                  <div className="flex gap-4">
+                    <div className="flex-1">
+                      <label className="text-xs font-bold text-content-secondary uppercase tracking-wider mb-1 block">Discount (%)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={discountPercent}
+                        onChange={(e) => setDiscountPercent(e.target.value)}
+                        className="w-full bg-surface-bg border border-border-default rounded-lg py-2 px-3 text-sm focus:border-brand-primary outline-none"
+                        placeholder="e.g., 10"
+                      />
+                    </div>
+                    <div className="flex-1">
+                      <label className="text-xs font-bold text-content-secondary uppercase tracking-wider mb-1 block">Tip (Amt)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={tipAmount}
+                        onChange={(e) => setTipAmount(e.target.value)}
+                        className="w-full bg-surface-bg border border-border-default rounded-lg py-2 px-3 text-sm focus:border-brand-primary outline-none"
+                        placeholder="e.g., 50"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex gap-4 mt-2">
+                    <button
+                      onClick={() => setIsTransferModalOpen(true)}
+                      className="flex-1 py-4 bg-surface-bg hover:bg-surface-elevated text-content-primary rounded-xl font-bold text-lg border-2 border-border-default transition-colors flex items-center justify-center"
+                    >
+                      <ArrowRightLeft className="w-5 h-5 mr-2" />
+                      Transfer
+                    </button>
+                    <button
+                      onClick={() => {
+                        const calculatedDiscount = sessionSubtotal * (Number(discountPercent || 0) / 100);
+                        generateBill.mutate({
+                          sessionId: selectedSession.id,
+                          discount: calculatedDiscount,
+                          tip: Number(tipAmount || 0)
+                        });
+                      }}
+                      disabled={generateBill.isPending}
+                      className="flex-[2] py-4 bg-surface-elevated hover:bg-border-default text-content-primary rounded-xl font-bold text-lg border-2 border-border-default transition-colors flex items-center justify-center disabled:opacity-50"
+                    >
+                      {generateBill.isPending ? 'Generating...' : 'Generate Final Bill'}
+                      {!generateBill.isPending && <Receipt className="w-5 h-5 ml-2" />}
+                    </button>
+                  </div>
+                </div>
               ) : (
                 <>
                   <h3 className="text-sm font-bold text-content-primary uppercase tracking-wider mb-4">Payment Method</h3>
@@ -264,7 +423,17 @@ const CheckoutPage = () => {
                   </div>
 
                   <div className="mb-6">
-                    <label className="text-sm font-bold text-content-primary uppercase tracking-wider mb-2 block">Amount to Pay</label>
+                    <div className="flex justify-between items-center mb-2">
+                      <label className="text-sm font-bold text-content-primary uppercase tracking-wider block">Amount to Pay</label>
+                      {activeBill && selectedSession?.guestCount > 1 && (
+                        <button 
+                          onClick={() => setPaymentAmount((remainingAmount / selectedSession.guestCount).toFixed(2))}
+                          className="text-xs text-brand-primary font-bold hover:underline"
+                        >
+                          Split Equally ({selectedSession.guestCount} ways)
+                        </button>
+                      )}
+                    </div>
                     <div className="relative">
                       <span className="absolute left-4 top-1/2 -translate-y-1/2 text-content-muted font-bold">{APP_CONFIG.currencySymbol}</span>
                       <input 
@@ -277,11 +446,27 @@ const CheckoutPage = () => {
                   </div>
 
                   <button
-                    onClick={() => processPayment.mutate({ billId: activeBill.id, amount: Number(paymentAmount), method: paymentMethod })}
-                    disabled={processPayment.isPending || Number(paymentAmount) <= 0 || Number(paymentAmount) > remainingAmount}
+                    onClick={() => {
+                      if (remainingAmount === 0) {
+                        if (activeBill) {
+                          processPayment.mutate({ billId: activeBill.id, amount: 0, method: paymentMethod });
+                        } else if (selectedDirectOrder) {
+                          payDirectOrder.mutate({ orderId: selectedDirectOrder.id, amount: 0, method: paymentMethod });
+                        }
+                      } else if (paymentMethod === 'upi' || paymentMethod === 'card') {
+                        setIsCashfreeModalOpen(true);
+                      } else {
+                        if (activeBill) {
+                          processPayment.mutate({ billId: activeBill.id, amount: Number(paymentAmount) || 0, method: paymentMethod });
+                        } else if (selectedDirectOrder) {
+                          payDirectOrder.mutate({ orderId: selectedDirectOrder.id, amount: Number(paymentAmount) || 0, method: paymentMethod });
+                        }
+                      }
+                    }}
+                    disabled={processPayment.isPending || payDirectOrder.isPending || (remainingAmount > 0 && (Number(paymentAmount) <= 0 || Number(paymentAmount) > remainingAmount))}
                     className="w-full py-4 bg-brand-primary hover:bg-brand-primary/90 text-white rounded-xl font-bold text-lg transition-colors flex items-center justify-center disabled:opacity-50"
                   >
-                    {processPayment.isPending ? 'Processing...' : `Pay ${formatCurrency(Number(paymentAmount))}`}
+                    {processPayment.isPending ? 'Processing...' : (remainingAmount === 0 ? 'Close Table / Settle' : `Pay ${formatCurrency(Number(paymentAmount))}`)}
                     {!processPayment.isPending && <ChevronRight className="w-5 h-5 ml-2" />}
                   </button>
                 </>
@@ -296,6 +481,31 @@ const CheckoutPage = () => {
         )}
       </div>
 
+      {selectedSession && (
+        <TransferTableModal
+          isOpen={isTransferModalOpen}
+          onClose={() => setIsTransferModalOpen(false)}
+          sessionId={selectedSession.id}
+          currentTableName={selectedSession.table?.name || 'Unknown'}
+        />
+      )}
+
+      {isCashfreeModalOpen && (
+        <CashfreeModal
+          isOpen={isCashfreeModalOpen}
+          onClose={() => setIsCashfreeModalOpen(false)}
+          amount={Number(paymentAmount) || remainingAmount}
+          billId={activeBill?.id}
+          onSuccess={() => {
+            setIsCashfreeModalOpen(false);
+            if (activeBill) {
+              processPayment.mutate({ billId: activeBill.id, amount: Number(paymentAmount) || 0, method: paymentMethod });
+            } else if (selectedDirectOrder) {
+              payDirectOrder.mutate({ orderId: selectedDirectOrder.id, amount: Number(paymentAmount) || 0, method: paymentMethod });
+            }
+          }}
+        />
+      )}
     </div>
   );
 };

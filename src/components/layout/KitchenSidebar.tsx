@@ -10,29 +10,18 @@ import {
   LogOut,
 } from 'lucide-react';
 
-const KITCHEN_NAV = [
-  {
-    name: 'Live Orders',
-    path: '/kitchen',
-    icon: <ClipboardList className="w-5 h-5" />,
-    description: 'Active kitchen queue',
-    end: true,
-  },
-  {
-    name: 'Inventory',
-    path: '/kitchen/inventory',
-    icon: <Package className="w-5 h-5" />,
-    description: 'Ingredient stock levels',
-    end: false,
-  },
-  {
-    name: 'Kitchen Notes',
-    path: '/kitchen/notes',
-    icon: <StickyNote className="w-5 h-5" />,
-    description: 'Chef notes & reminders',
-    end: false,
-  },
-];
+const getNavForRole = (role: string) => {
+  if (role === 'bartender') {
+    return [
+      { name: 'Live Orders', path: '/bar', icon: <ClipboardList className="w-5 h-5" />, description: 'Active bar queue', end: true },
+      { name: 'Bar Inventory', path: '/bar/inventory', icon: <Package className="w-5 h-5" />, description: 'Liquor & mixers stock', end: false },
+    ];
+  }
+  return [
+    { name: 'Live Orders', path: '/kitchen', icon: <ClipboardList className="w-5 h-5" />, description: 'Active kitchen queue', end: true },
+    { name: 'Kitchen Inventory', path: '/kitchen/inventory', icon: <Package className="w-5 h-5" />, description: 'Ingredient stock levels', end: false },
+  ];
+};
 
 const KitchenSidebar = () => {
   const { user, logout } = useAuthStore();
@@ -70,8 +59,8 @@ const KitchenSidebar = () => {
       </div>
 
       {/* Kitchen Navigation */}
-      <nav className="flex-1 overflow-y-auto custom-scrollbar py-4 px-3 space-y-1">
-        {KITCHEN_NAV.map(item => (
+      <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+        {getNavForRole(user?.role || 'cook').map((item) => (
           <NavLink
             key={item.name}
             to={item.path}

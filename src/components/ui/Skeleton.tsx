@@ -112,3 +112,25 @@ export const FloorPlanSkeleton = () => (
     ))}
   </div>
 );
+
+export const DashboardSkeleton = () => (
+  <div className="space-y-8 pb-8 max-w-[1600px] mx-auto p-6">
+    <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 relative">
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="h-10 w-64" />
+        <Skeleton className="h-4 w-96 mt-2" />
+      </div>
+      <Skeleton className="h-10 w-32 rounded-xl" />
+    </div>
+    
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      {[1,2,3,4].map(i => <Skeleton key={i} className="h-32 w-full rounded-2xl" />)}
+    </div>
+
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <Skeleton className="lg:col-span-2 h-[420px] rounded-2xl" />
+      <Skeleton className="col-span-1 h-[420px] rounded-2xl" />
+    </div>
+  </div>
+);

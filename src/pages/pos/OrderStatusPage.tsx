@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import api from '@/services/api';
-import { ChefHat, Clock, Loader2, ChevronDown, ChevronUp, ShoppingBag, CheckCircle, ShieldAlert } from 'lucide-react';
+import { ChefHat, Clock, Loader2, ChevronDown, ChevronUp, ShoppingBag, CheckCircle, ShieldAlert, Ban, Trash2 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { OrderSkeleton } from '@/components/ui/Skeleton';
+import Modal from '@/components/ui/Modal';
+import { Button } from '@/components/ui/Button';
 import { useAuthStore } from '@/stores/authStore';
 import toast from 'react-hot-toast';
 
@@ -33,6 +35,8 @@ const STATUS_CONFIG = {
 const OrderStatusPage = () => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [voidOrderConfirm, setVoidOrderConfirm] = useState<string | null>(null);
+  const [voidItemConfirm, setVoidItemConfirm] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const { user } = useAuthStore();
   const isManager = user?.role === 'owner' || user?.role === 'manager';
@@ -89,6 +93,40 @@ const OrderStatusPage = () => {
       fetchOrders();
     } catch (err) {
       toast.error('Failed to mark order as served');
+    }
+  };
+
+  const handleVoidOrder = (orderId: string) => {
+    setVoidOrderConfirm(orderId);
+  };
+
+  const confirmVoidOrder = async () => {
+    if (!voidOrderConfirm) return;
+    try {
+      await api.patch(`/orders/${voidOrderConfirm}/status`, { status: 'voided' });
+      toast.success('Order voided successfully');
+      fetchOrders();
+    } catch (err) {
+      toast.error('Failed to void order');
+    } finally {
+      setVoidOrderConfirm(null);
+    }
+  };
+
+  const handleVoidItem = (itemId: string) => {
+    setVoidItemConfirm(itemId);
+  };
+
+  const confirmVoidItem = async () => {
+    if (!voidItemConfirm) return;
+    try {
+      await api.patch(`/orders/items/${voidItemConfirm}/status`, { status: 'voided' });
+      toast.success('Item voided successfully');
+      fetchOrders();
+    } catch (err) {
+      toast.error('Failed to void item');
+    } finally {
+      setVoidItemConfirm(null);
     }
   };
 
@@ -243,6 +281,14 @@ const OrderStatusPage = () => {
                         <CheckCircle className="w-4 h-4" /> Served
                       </button>
                     )}
+                    {isManager && (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); handleVoidOrder(order.id); }}
+                        className="bg-status-error text-white hover:brightness-110 text-xs px-3 py-1.5 rounded-lg font-bold shadow-md active:scale-95 transition-all flex items-center gap-1 ml-2"
+                      >
+                        <Ban className="w-4 h-4" /> Void
+                      </button>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-3">
@@ -281,11 +327,22 @@ const OrderStatusPage = () => {
                               )}
                             </div>
                             {/* READ-ONLY status pill — no buttons */}
-                            {s && (
-                              <span className={`text-xs font-bold px-3 py-1.5 rounded-lg border whitespace-nowrap ${s.badge}`}>
-                                {s.label}
-                              </span>
-                            )}
+                            <div className="flex items-center gap-2">
+                              {s && (
+                                <span className={`text-xs font-bold px-3 py-1.5 rounded-lg border whitespace-nowrap ${s.badge}`}>
+                                  {s.label}
+                                </span>
+                              )}
+                              {item.status === 'sent' && (
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); handleVoidItem(item.id); }}
+                                  className="text-status-error hover:bg-status-error-bg p-2 rounded-lg transition-colors border border-transparent hover:border-status-error/30"
+                                  title="Void Item"
+                                >
+                                  <Trash2 className="w-5 h-5" />
+                                </button>
+                              )}
+                            </div>
                           </div>
                         );
                       })}
@@ -297,6 +354,26 @@ const OrderStatusPage = () => {
           })}
         </div>
       )}
+
+      <Modal isOpen={!!voidOrderConfirm} onClose={() => setVoidOrderConfirm(null)} title="Void Order">
+        <div className="p-4 space-y-4">
+          <p className="text-content-secondary">Are you sure you want to void this entire order? This action cannot be undone.</p>
+          <div className="flex gap-3 justify-end mt-4">
+            <Button variant="ghost" onClick={() => setVoidOrderConfirm(null)}>Cancel</Button>
+            <Button variant="danger" onClick={confirmVoidOrder}>Void Order</Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal isOpen={!!voidItemConfirm} onClose={() => setVoidItemConfirm(null)} title="Void Item">
+        <div className="p-4 space-y-4">
+          <p className="text-content-secondary">Are you sure you want to void this item? This action cannot be undone.</p>
+          <div className="flex gap-3 justify-end mt-4">
+            <Button variant="ghost" onClick={() => setVoidItemConfirm(null)}>Cancel</Button>
+            <Button variant="danger" onClick={confirmVoidItem}>Void Item</Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

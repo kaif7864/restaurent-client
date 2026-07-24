@@ -13,6 +13,7 @@ export interface MenuItem {
   name: string;
   description?: string;
   price: number;
+  costPrice?: number;
   imageUrl?: string;
   isAvailable: boolean;
   metadata?: {

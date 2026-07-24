@@ -7,6 +7,8 @@ import toast from 'react-hot-toast';
 import TableModal from '@/components/modals/TableModal';
 import AddTableModal from '@/components/modals/AddTableModal';
 import { FloorPlanSkeleton } from '@/components/ui/Skeleton';
+import Modal from '@/components/ui/Modal';
+import { Button } from '@/components/ui/Button';
 
 const STATUS_COLORS = {
   available: 'bg-status-success-bg border-status-success/30 text-status-success',
@@ -23,11 +25,17 @@ const TablesPage = () => {
   const isManager = user?.role === 'owner' || user?.role === 'manager';
   const [selectedTable, setSelectedTable] = useState<RestaurantTable | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [tableToDelete, setTableToDelete] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const { data: tables = [], isLoading, error } = useQuery({
+  const { data: allTables = [], isLoading, error } = useQuery({
     queryKey: ['tables'],
     queryFn: tableService.getTables,
   });
+
+  const tables = user?.role === 'busser' 
+    ? allTables.filter((t: RestaurantTable) => t.status === 'needs_cleaning' || t.status === 'cleaning')
+    : allTables;
 
   const updateTableMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: Partial<RestaurantTable> }) => tableService.updateTable(id, data),
@@ -35,7 +43,7 @@ const TablesPage = () => {
       queryClient.invalidateQueries({ queryKey: ['tables'] });
       toast.success('Table updated');
     },
-    onError: () => toast.error('Failed to update table'),
+    onError: (err: any) => toast.error(err.response?.data?.message || 'Failed to update table'),
   });
 
   const createTableMutation = useMutation({
@@ -44,7 +52,7 @@ const TablesPage = () => {
       queryClient.invalidateQueries({ queryKey: ['tables'] });
       toast.success('Table added');
     },
-    onError: () => toast.error('Failed to add table'),
+    onError: (err: any) => toast.error(err.response?.data?.message || 'Failed to add table'),
   });
 
   const deleteTableMutation = useMutation({
@@ -52,8 +60,14 @@ const TablesPage = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tables'] });
       toast.success('Table deleted');
+      setTableToDelete(null);
+      setSelectedTable(null);
     },
-    onError: () => toast.error('Failed to delete table'),
+    onError: (err: any) => {
+      console.error('Table delete error:', err);
+      const msg = err.response?.data?.message || err.message || 'Failed to delete table';
+      setDeleteError(msg);
+    },
   });
 
   const handleAddTable = (name: string, capacity: number) => {
@@ -61,12 +75,18 @@ const TablesPage = () => {
   };
 
   const handleStatusChange = (id: string, newStatus: string) => {
-    updateTableMutation.mutate({ id, data: { status: newStatus } });
+    updateTableMutation.mutate({ id, data: { status: newStatus as any } });
   };
 
   const handleDeleteTable = (id: string) => {
-    if (window.confirm('Are you sure you want to delete this table?')) {
-      deleteTableMutation.mutate(id);
+    setTableToDelete(id);
+  };
+
+  const confirmDeleteTable = () => {
+    if (tableToDelete) {
+      deleteTableMutation.mutate(tableToDelete);
+      setTableToDelete(null);
+      setSelectedTable(null);
     }
   };
 
@@ -79,13 +99,15 @@ const TablesPage = () => {
         </div>
         
         {isManager && (
-          <button 
-            onClick={() => setIsAddModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-brand-primary text-white rounded-lg hover:bg-brand-secondary transition-colors font-medium shadow-sm"
-          >
-            <Plus className="w-5 h-5" />
-            Add Table
-          </button>
+          <div className="flex gap-3">
+            <button 
+              onClick={() => setIsAddModalOpen(true)}
+              className="flex items-center gap-2 px-4 py-2 bg-brand-primary text-white rounded-lg hover:bg-brand-secondary transition-colors font-medium shadow-sm"
+            >
+              <Plus className="w-5 h-5" />
+              Add Table
+            </button>
+          </div>
         )}
       </div>
 
@@ -115,36 +137,36 @@ const TablesPage = () => {
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
             {tables.map((table: RestaurantTable) => (
-              <div 
-                key={table.id}
-                onClick={() => setSelectedTable(table)}
-                className={`
-                  relative group cursor-pointer flex flex-col items-center justify-center p-6 rounded-2xl
-                  border-2 transition-all duration-300 shadow-sm
-                  hover:shadow-md hover:scale-[1.02] active:scale-95
-                  ${STATUS_COLORS[table.status as keyof typeof STATUS_COLORS]}
-                `}
-              >
-                <div className="absolute top-3 right-3 flex items-center gap-1 opacity-70">
-                  <Users className="w-4 h-4" />
-                  <span className="text-xs font-bold">{table.capacity}</span>
-                </div>
-                
-                <div className="w-16 h-16 bg-surface-bg rounded-full flex items-center justify-center mb-3 shadow-inner border border-border-default/50">
-                  <Utensils className="w-7 h-7 opacity-70" />
-                </div>
-                
-                <h3 className="text-xl font-bold font-display tracking-tight">{table.name}</h3>
-                <p className="text-xs font-medium uppercase tracking-wider mt-1 opacity-80">{table.status}</p>
+                <div 
+                  key={table.id}
+                  onClick={() => setSelectedTable(table)}
+                  className={`
+                    group relative flex flex-col items-center justify-center p-6 rounded-2xl
+                    border-2 transition-all duration-300 shadow-sm
+                    cursor-pointer hover:shadow-md hover:scale-[1.02] active:scale-95
+                    ${STATUS_COLORS[table.status as keyof typeof STATUS_COLORS]}
+                  `}
+                >
+                  <div className="absolute top-3 right-3 flex items-center gap-1 opacity-70">
+                    <Users className="w-4 h-4" />
+                    <span className="text-xs font-bold">{table.capacity}</span>
+                  </div>
+                  
+                  <div className="w-16 h-16 bg-surface-bg rounded-full flex items-center justify-center mb-3 shadow-inner border border-border-default/50 pointer-events-none">
+                    <Utensils className="w-7 h-7 opacity-70" />
+                  </div>
+                  
+                  <h3 className="text-xl font-bold font-display tracking-tight pointer-events-none">{table.name}</h3>
+                  <p className="text-xs font-medium uppercase tracking-wider mt-1 opacity-80 pointer-events-none">{table.status}</p>
 
-                {/* Status Update Overlay hint */}
-                <div className="absolute inset-0 bg-surface-card/90 rounded-xl flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-sm">
-                  <div className="flex flex-col items-center text-content-primary">
-                    <RefreshCw className="w-6 h-6 mb-2" />
-                    <span className="text-sm font-medium">Change Status</span>
+                  {/* Status Update Overlay hint */}
+                  <div className="absolute inset-0 bg-surface-card/90 rounded-xl flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-sm">
+                    <div className="flex flex-col items-center text-content-primary">
+                      <RefreshCw className="w-6 h-6 mb-2" />
+                      <span className="text-sm font-medium">Change Status</span>
+                    </div>
                   </div>
                 </div>
-              </div>
             ))}
           </div>
         )}
@@ -164,6 +186,27 @@ const TablesPage = () => {
         onClose={() => setIsAddModalOpen(false)}
         onAdd={handleAddTable}
       />
+
+      <Modal isOpen={!!tableToDelete} onClose={() => setTableToDelete(null)} title="Delete Table">
+        <div className="p-4 space-y-4">
+          <p className="text-content-secondary">Are you sure you want to delete this table? This action cannot be undone.</p>
+          <div className="flex gap-3 justify-end mt-4">
+            <Button variant="ghost" onClick={() => setTableToDelete(null)}>Cancel</Button>
+            <Button variant="danger" onClick={confirmDeleteTable}>Delete</Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal isOpen={!!deleteError} onClose={() => setDeleteError(null)} title="Action Blocked">
+        <div className="p-4 space-y-4">
+          <p className="text-content-secondary">{deleteError}</p>
+          <div className="flex justify-end mt-4">
+            <Button variant="secondary" onClick={() => setDeleteError(null)}>
+              Got it
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

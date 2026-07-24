@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { reservationService, Reservation } from '@/services/reservation.service';
 import { Calendar, Clock, Users, Plus, Phone, Search, AlertCircle, Edit2, Trash2 } from 'lucide-react';
+import api from '@/services/api';
 import { Card } from '@/components/ui/Card';
 import ReservationModal from '@/components/modals/ReservationModal';
 import toast from 'react-hot-toast';
@@ -35,7 +36,7 @@ const ReservationsPage = () => {
       toast.success('Reservation created');
       setIsModalOpen(false);
     },
-    onError: () => toast.error('Failed to create reservation')
+    onError: (err: any) => toast.error(err.response?.data?.message || 'Failed to create reservation')
   });
 
   const updateMutation = useMutation({
@@ -46,7 +47,7 @@ const ReservationsPage = () => {
       toast.success('Reservation updated');
       setIsModalOpen(false);
     },
-    onError: () => toast.error('Failed to update reservation')
+    onError: (err: any) => toast.error(err.response?.data?.message || 'Failed to update reservation')
   });
 
   const deleteMutation = useMutation({
@@ -56,7 +57,7 @@ const ReservationsPage = () => {
       queryClient.invalidateQueries({ queryKey: ['tables'] });
       toast.success('Reservation deleted');
     },
-    onError: () => toast.error('Failed to delete reservation')
+    onError: (err: any) => toast.error(err.response?.data?.message || 'Failed to delete reservation')
   });
 
   const seatMutation = useMutation({

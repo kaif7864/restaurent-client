@@ -53,6 +53,42 @@ const QUICK_LOGINS = [
     color: 'border-pink-500/30 hover:border-pink-500 hover:bg-pink-500/10 text-pink-600',
     dot: 'bg-pink-500',
   },
+  {
+    role: 'cashier',
+    label: 'Cashier',
+    emoji: '💵',
+    email: 'cashier@savory.demo',
+    password: 'demo1234',
+    color: 'border-teal-500/30 hover:border-teal-500 hover:bg-teal-500/10 text-teal-600',
+    dot: 'bg-teal-500',
+  },
+  {
+    role: 'busser',
+    label: 'Busser',
+    emoji: '🧹',
+    email: 'busser@savory.demo',
+    password: 'demo1234',
+    color: 'border-yellow-500/30 hover:border-yellow-500 hover:bg-yellow-500/10 text-yellow-600',
+    dot: 'bg-yellow-500',
+  },
+  {
+    role: 'bartender',
+    label: 'Bar',
+    emoji: '🍹',
+    email: 'bartender@savory.demo',
+    password: 'demo1234',
+    color: 'border-indigo-500/30 hover:border-indigo-500 hover:bg-indigo-500/10 text-indigo-600',
+    dot: 'bg-indigo-500',
+  },
+  {
+    role: 'expo',
+    label: 'Expo',
+    emoji: '🏃',
+    email: 'expo@savory.demo',
+    password: 'demo1234',
+    color: 'border-red-500/30 hover:border-red-500 hover:bg-red-500/10 text-red-600',
+    dot: 'bg-red-500',
+  },
 ] as const;
 
 const LoginPage = () => {

@@ -1,32 +1,76 @@
-import React from 'react';
-import { Package, AlertTriangle } from 'lucide-react';
+import React, { useState } from 'react';
+import { Package, AlertTriangle, Plus, Edit2 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
-
-// Placeholder data — will be replaced with API data in future phase
-const MOCK_INVENTORY = [
-  { id: '1', name: 'Tomatoes', unit: 'kg', stock: 5, minStock: 10, category: 'Vegetables' },
-  { id: '2', name: 'Chicken Breast', unit: 'kg', stock: 12, minStock: 8, category: 'Meat' },
-  { id: '3', name: 'Olive Oil', unit: 'L', stock: 2, minStock: 5, category: 'Oils' },
-  { id: '4', name: 'Pasta', unit: 'kg', stock: 8, minStock: 5, category: 'Dry Goods' },
-  { id: '5', name: 'Cheese', unit: 'kg', stock: 3, minStock: 4, category: 'Dairy' },
-  { id: '6', name: 'Basil', unit: 'bunch', stock: 6, minStock: 3, category: 'Herbs' },
-];
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import api from '@/services/api';
+import Modal from '@/components/ui/Modal';
+import toast from 'react-hot-toast';
+import { useAuthStore } from '@/stores/authStore';
 
 const KitchenInventoryPage = () => {
-  const lowStock = MOCK_INVENTORY.filter(i => i.stock < i.minStock);
+  const queryClient = useQueryClient();
+  const { user } = useAuthStore();
+  const isOwner = user?.role === 'owner';
+  
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<any>(null);
+
+  const { data: inventory = [], isLoading } = useQuery({
+    queryKey: ['inventory'],
+    queryFn: async () => {
+      const res = await api.get('/inventory');
+      return res.data.data;
+    }
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: async (data: any) => {
+      if (editingItem?.id) return api.patch(`/inventory/${editingItem.id}`, data);
+      return api.post('/inventory', data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['inventory'] });
+      toast.success(editingItem?.id ? 'Stock updated' : 'Item added');
+      setIsModalOpen(false);
+      setEditingItem(null);
+    }
+  });
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    saveMutation.mutate({
+      name: editingItem.name,
+      category: editingItem.category,
+      unit: editingItem.unit,
+      stock: Number(editingItem.stock),
+      minStock: Number(editingItem.minStock)
+    });
+  };
+
+  const lowStock = inventory.filter((i: any) => i.status === 'low' || i.status === 'out');
 
   return (
     <div className="p-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold font-display text-content-primary flex items-center gap-3">
-          <div className="p-2 bg-brand-primary/10 rounded-xl">
-            <Package className="w-6 h-6 text-brand-primary" />
-          </div>
-          Kitchen Inventory
-        </h1>
-        <p className="text-content-secondary text-sm mt-1 font-medium">
-          Current ingredient stock levels
-        </p>
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-2xl font-bold font-display text-content-primary flex items-center gap-3">
+            <div className="p-2 bg-brand-primary/10 rounded-xl">
+              <Package className="w-6 h-6 text-brand-primary" />
+            </div>
+            Kitchen Inventory
+          </h1>
+          <p className="text-content-secondary text-sm mt-1 font-medium">
+            Current ingredient stock levels
+          </p>
+        </div>
+        {isOwner && (
+          <button 
+            onClick={() => { setEditingItem({ name: '', category: 'Produce', unit: 'kg', stock: 0, minStock: 5 }); setIsModalOpen(true); }}
+            className="ui-button ui-button-md bg-brand-primary text-white"
+          >
+            <Plus className="w-5 h-5 mr-1" /> Add Item
+          </button>
+        )}
       </div>
 
       {/* Low Stock Alert */}
@@ -36,7 +80,7 @@ const KitchenInventoryPage = () => {
           <div>
             <p className="text-sm font-bold text-status-warning">Low Stock Alert</p>
             <p className="text-sm text-content-secondary mt-0.5">
-              {lowStock.map(i => i.name).join(', ')} — are running below minimum levels. Notify the manager.
+              {lowStock.map((i: any) => i.name).join(', ')} — are running below minimum levels. Notify the manager.
             </p>
           </div>
         </div>
@@ -44,7 +88,9 @@ const KitchenInventoryPage = () => {
 
       {/* Inventory Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {MOCK_INVENTORY.map(item => {
+        {isLoading && <div className="p-8 text-center text-content-muted col-span-full">Loading inventory...</div>}
+        {inventory.length === 0 && !isLoading && <div className="p-8 text-center text-content-muted col-span-full">No items found. Add one above.</div>}
+        {inventory.map((item: any) => {
           const isLow = item.stock < item.minStock;
           const pct = Math.min((item.stock / item.minStock) * 100, 100);
           return (
@@ -76,14 +122,48 @@ const KitchenInventoryPage = () => {
                   />
                 </div>
               </div>
+              {isOwner && (
+                <button 
+                  onClick={() => { setEditingItem(item); setIsModalOpen(true); }}
+                  className="w-full ui-button bg-surface-elevated text-content-secondary hover:text-brand-primary border border-border-default mt-2"
+                >
+                  <Edit2 className="w-4 h-4 mr-2" /> Update Stock
+                </button>
+              )}
             </Card>
           );
         })}
       </div>
 
-      <p className="text-xs text-content-muted text-center pt-4">
-        ⚠️ This is showing sample data. Backend inventory API will be connected in the next phase.
-      </p>
+      <Modal isOpen={isModalOpen} onClose={() => { setIsModalOpen(false); setEditingItem(null); }} title={editingItem?.id ? "Update Stock" : "Add Inventory Item"}>
+        <form onSubmit={handleSave} className="space-y-4">
+          <div>
+            <label className="text-sm font-semibold mb-1 block">Item Name</label>
+            <input type="text" className="ui-input w-full" value={editingItem?.name || ''} onChange={e => setEditingItem((prev: any) => ({ ...prev, name: e.target.value }))} required />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="text-sm font-semibold mb-1 block">Category</label>
+              <input type="text" className="ui-input w-full" value={editingItem?.category || ''} onChange={e => setEditingItem((prev: any) => ({ ...prev, category: e.target.value }))} required />
+            </div>
+            <div>
+              <label className="text-sm font-semibold mb-1 block">Unit (kg, L, etc)</label>
+              <input type="text" className="ui-input w-full" value={editingItem?.unit || ''} onChange={e => setEditingItem((prev: any) => ({ ...prev, unit: e.target.value }))} required />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="text-sm font-semibold mb-1 block">Current Stock</label>
+              <input type="number" step="0.01" className="ui-input w-full" value={editingItem?.stock || 0} onChange={e => setEditingItem((prev: any) => ({ ...prev, stock: e.target.value }))} required />
+            </div>
+            <div>
+              <label className="text-sm font-semibold mb-1 block">Min Stock Alert</label>
+              <input type="number" step="0.01" className="ui-input w-full" value={editingItem?.minStock || 0} onChange={e => setEditingItem((prev: any) => ({ ...prev, minStock: e.target.value }))} required />
+            </div>
+          </div>
+          <button type="submit" className="ui-button ui-button-md bg-brand-primary text-white w-full">Save Item</button>
+        </form>
+      </Modal>
     </div>
   );
 };

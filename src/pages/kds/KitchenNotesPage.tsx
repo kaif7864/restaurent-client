@@ -1,79 +1,126 @@
-import React from 'react';
-import { StickyNote } from 'lucide-react';
+import React, { useState } from 'react';
+import { StickyNote, Plus, Trash2 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
-
-const MOCK_NOTES = [
-  {
-    id: '1',
-    title: 'Today\'s Special',
-    body: 'Grilled Salmon with lemon butter sauce — garnish with fresh dill. Limited to 20 portions.',
-    type: 'special',
-    time: '7:00 AM',
-  },
-  {
-    id: '2',
-    title: 'Allergen Alert',
-    body: 'Table 4 has peanut allergy. Double-check all dishes. No cross-contamination.',
-    type: 'alert',
-    time: '8:30 AM',
-  },
-  {
-    id: '3',
-    title: 'Prep Reminder',
-    body: 'Marinate the chicken for dinner service by 2 PM. Use the new spice mix from storage.',
-    type: 'reminder',
-    time: '9:00 AM',
-  },
-  {
-    id: '4',
-    title: 'Stock Note',
-    body: 'Tomatoes running low — manager informed. Use canned tomatoes for pasta sauce today.',
-    type: 'stock',
-    time: '10:15 AM',
-  },
-];
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import api from '@/services/api';
+import Modal from '@/components/ui/Modal';
+import toast from 'react-hot-toast';
 
 const TYPE_STYLE: Record<string, string> = {
-  special:  'border-l-brand-primary bg-brand-primary/5',
-  alert:    'border-l-status-error bg-status-error-bg',
-  reminder: 'border-l-status-warning bg-status-warning-bg',
-  stock:    'border-l-status-info bg-status-info-bg',
+  high:    'border-l-status-error bg-status-error-bg',
+  medium:  'border-l-status-warning bg-status-warning-bg',
+  low:     'border-l-status-info bg-status-info-bg',
 };
 
 const KitchenNotesPage = () => {
+  const queryClient = useQueryClient();
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [newNote, setNewNote] = useState({ title: '', content: '', priority: 'medium' });
+
+  const { data: notes = [], isLoading } = useQuery({
+    queryKey: ['kitchen-notes'],
+    queryFn: async () => {
+      const res = await api.get('/kitchen/notes');
+      return res.data.data;
+    }
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: async (data: any) => api.post('/kitchen/notes', data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['kitchen-notes'] });
+      toast.success('Note added');
+      setIsModalOpen(false);
+      setNewNote({ title: '', content: '', priority: 'medium' });
+    }
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => api.delete(`/kitchen/notes/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['kitchen-notes'] });
+      toast.success('Note deleted');
+    }
+  });
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    saveMutation.mutate(newNote);
+  };
   return (
     <div className="p-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold font-display text-content-primary flex items-center gap-3">
-          <div className="p-2 bg-brand-primary/10 rounded-xl">
-            <StickyNote className="w-6 h-6 text-brand-primary" />
-          </div>
-          Kitchen Notes
-        </h1>
-        <p className="text-content-secondary text-sm mt-1 font-medium">
-          Chef notes, reminders, and shift instructions
-        </p>
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-2xl font-bold font-display text-content-primary flex items-center gap-3">
+            <div className="p-2 bg-brand-primary/10 rounded-xl">
+              <StickyNote className="w-6 h-6 text-brand-primary" />
+            </div>
+            Kitchen Notes
+          </h1>
+          <p className="text-content-secondary text-sm mt-1 font-medium">
+            Chef notes, reminders, and shift instructions
+          </p>
+        </div>
+        <button 
+          onClick={() => setIsModalOpen(true)}
+          className="ui-button ui-button-md bg-brand-primary text-white"
+        >
+          <Plus className="w-5 h-5 mr-1" /> Add Note
+        </button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-4xl">
-        {MOCK_NOTES.map(note => (
+        {isLoading && <div className="text-content-muted">Loading notes...</div>}
+        {notes.length === 0 && !isLoading && <div className="text-content-muted">No notes found. Add one above.</div>}
+        {notes.map((note: any) => (
           <Card
             key={note.id}
             noPadding
-            className={`border-l-4 ${TYPE_STYLE[note.type] || ''} p-4 space-y-2`}
+            className={`border-l-4 ${TYPE_STYLE[note.priority] || ''} p-4 space-y-2 relative group`}
           >
-            <div className="flex justify-between items-start">
+            <div className="flex justify-between items-start pr-6">
               <p className="font-bold text-content-primary">{note.title}</p>
-              <span className="text-xs text-content-muted font-medium">{note.time}</span>
+              <span className="text-xs text-content-muted font-medium">
+                {new Date(note.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              </span>
             </div>
-            <p className="text-sm text-content-secondary leading-relaxed">{note.body}</p>
+            <p className="text-sm text-content-secondary leading-relaxed whitespace-pre-wrap">{note.content}</p>
+            {note.createdBy && (
+              <p className="text-xs text-brand-primary font-semibold mt-2">— {note.createdBy}</p>
+            )}
+            <button 
+              onClick={() => deleteMutation.mutate(note.id)}
+              className="absolute top-2 right-2 p-1 text-content-muted opacity-0 group-hover:opacity-100 hover:text-status-error hover:bg-status-error-bg rounded transition-all"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
           </Card>
         ))}
       </div>
 
-      <p className="text-xs text-content-muted text-center pt-4">
-        ⚠️ This is showing sample data. A notes management API will be connected in the next phase.
-      </p>
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Add Kitchen Note">
+        <form onSubmit={handleSave} className="space-y-4">
+          <div>
+            <label className="text-sm font-semibold mb-1 block">Title</label>
+            <input type="text" className="ui-input w-full" value={newNote.title} onChange={e => setNewNote(prev => ({ ...prev, title: e.target.value }))} required />
+          </div>
+          <div>
+            <label className="text-sm font-semibold mb-1 block">Content</label>
+            <textarea className="ui-input w-full min-h-[100px]" value={newNote.content} onChange={e => setNewNote(prev => ({ ...prev, content: e.target.value }))} required />
+          </div>
+          <div>
+            <label className="text-sm font-semibold mb-1 block">Priority</label>
+            <select className="ui-input w-full" value={newNote.priority} onChange={e => setNewNote(prev => ({ ...prev, priority: e.target.value }))}>
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High (Alert)</option>
+            </select>
+          </div>
+          <button type="submit" className="ui-button ui-button-md bg-brand-primary text-white w-full" disabled={saveMutation.isPending}>
+            Save Note
+          </button>
+        </form>
+      </Modal>
     </div>
   );
 };

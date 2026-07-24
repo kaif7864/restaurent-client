@@ -19,29 +19,19 @@ import TablesPage from './pages/tables/TablesPage';
 import ReservationsPage from './pages/host/ReservationsPage';
 import WaitlistPage from './pages/host/WaitlistPage';
 import ComingSoonPage from './pages/ComingSoonPage';
-import AnalyticsPage from './pages/manager/AnalyticsPage';
 import StaffPage from './pages/manager/StaffPage';
 import SettingsPage from './pages/manager/SettingsPage';
+import DashboardHome from './pages/dashboard/DashboardHome';
+import AuditLogsPage from './pages/manager/AuditLogsPage';
+import TransactionsPage from './pages/manager/TransactionsPage';
+import OrderHistoryPage from './pages/manager/OrderHistoryPage';
 
 // Kitchen-side pages
 import KDSPage from './pages/kds/KDSPage';
 import KitchenInventoryPage from './pages/kds/KitchenInventoryPage';
 import KitchenNotesPage from './pages/kds/KitchenNotesPage';
 
-// ─── Dashboard Home (reception side) ─────────────────────────────────────────
-const DashboardHome = () => {
-  const { user } = useAuthStore();
-  return (
-    <div className="bg-surface-card p-6 rounded-xl shadow-card border border-border-default">
-      <h1 className="text-3xl font-display font-bold mb-4 text-content-primary">
-        Welcome back, {user?.name}!
-      </h1>
-      <p className="text-content-secondary">
-        This is your central command center. Select a module from the sidebar to begin.
-      </p>
-    </div>
-  );
-};
+
 
 // ─── Route Guards ─────────────────────────────────────────────────────────────
 
@@ -73,7 +63,7 @@ const RoleRouter = () => {
     case 'cook':
       return <Navigate to="/kitchen" replace />;
     case 'expo':
-      return <Navigate to="/expo" replace />;
+      return <Navigate to="/order-status" replace />;
     case 'cashier':
       return <Navigate to="/checkout" replace />;
     case 'busser':
@@ -131,16 +121,7 @@ function App() {
             <Route index element={<KDSPage />} />
           </Route>
 
-          <Route
-            path="/expo"
-            element={
-              <ProtectedRoute>
-                <KitchenLayout />
-              </ProtectedRoute>
-            }
-          >
-            <Route index element={<KDSPage />} />
-          </Route>
+
 
           {/* ── Reception / Manager Dashboard (/dashboard, /pos, /menu, etc.) ── */}
           <Route
@@ -152,6 +133,15 @@ function App() {
             }
           >
             <Route path="dashboard" element={<DashboardHome />} />
+            <Route path="profit-loss" element={<ComingSoonPage />} />
+            <Route path="tax-report" element={<ComingSoonPage />} />
+            <Route path="suppliers" element={<ComingSoonPage />} />
+            <Route path="payroll" element={<ComingSoonPage />} />
+            <Route path="schedule" element={<ComingSoonPage />} />
+            <Route path="attendance" element={<ComingSoonPage />} />
+            <Route path="feedback" element={<ComingSoonPage />} />
+            <Route path="my-orders" element={<ComingSoonPage />} />
+            <Route path="tips" element={<ComingSoonPage />} />
             <Route path="menu" element={<MenuPage />} />
             <Route path="pos" element={<POSPage />} />
             {/* Read-only order status — visible to waiter, manager, owner */}
@@ -161,7 +151,10 @@ function App() {
             <Route path="tables" element={<TablesPage />} />
             {/* ── Dashboards ── */}
             <Route path="staff" element={<StaffPage />} />
-            <Route path="analytics" element={<AnalyticsPage />} />
+            <Route path="inventory" element={<KitchenInventoryPage />} />
+            <Route path="audit-logs" element={<AuditLogsPage />} />
+            <Route path="transactions" element={<TransactionsPage />} />
+            <Route path="order-history" element={<OrderHistoryPage />} />
             <Route path="settings" element={<SettingsPage />} />
             {APP_CONFIG.features.reservations && <Route path="reservations" element={<ReservationsPage />} />}
             {APP_CONFIG.features.reservations && <Route path="waitlist" element={<WaitlistPage />} />}

@@ -2,16 +2,16 @@ import React, { useEffect, useState } from 'react';
 import api from '@/services/api';
 import { Card } from '@/components/ui/Card';
 import { OrderSkeleton } from '@/components/ui/Skeleton';
-import { playKDSSound } from '@/utils/sound';
-import { ChefHat, Clock, CheckCircle2, PlayCircle, ChevronDown, ChevronUp, ShoppingBag, GlassWater, ClipboardCheck } from 'lucide-react';
+import { ChefHat, Clock, CheckCircle2, PlayCircle, ChevronDown, ChevronUp, ShoppingBag, GlassWater, ClipboardCheck, BookOpen } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
+import RecipeModal from '@/components/modals/RecipeModal';
 
 interface OrderItem {
   id: string;
   itemId: string;
   quantity: number;
   notes?: string;
-  status: 'new' | 'preparing' | 'ready' | 'ready_to_serve' | 'served';
+  status: 'sent' | 'preparing' | 'ready' | 'ready_to_serve' | 'served';
   item: {
     name: string;
     metadata?: any;
@@ -33,7 +33,9 @@ const KDSPage = () => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'food' | 'drink'>('food');
   const [expandedOrders, setExpandedOrders] = useState<Record<string, boolean>>({});
+  const [selectedRecipeItem, setSelectedRecipeItem] = useState<any>(null);
 
   const user = useAuthStore(state => state.user);
 
@@ -52,11 +54,52 @@ const KDSPage = () => {
     }
   };
 
+  const [selectedIndex, setSelectedIndex] = useState<number>(0);
+
   useEffect(() => {
     fetchOrders();
     const interval = setInterval(fetchOrders, 5000); // Poll every 5s
     return () => clearInterval(interval);
   }, []);
+
+  const activeOrders = orders.filter(order => 
+    order.items.some(item => ['sent', 'preparing', 'ready'].includes(item.status))
+  );
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ignore if modal is open or typing in an input
+      if (selectedRecipeItem || (e.target as HTMLElement).tagName === 'INPUT') return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        setSelectedIndex(prev => (prev + 1) % Math.max(1, activeOrders.length));
+      } else if (e.code === 'Enter') {
+        e.preventDefault();
+        if (activeOrders.length > 0) {
+          const order = activeOrders[selectedIndex];
+          if (!order) return;
+          const relevantItems = order.items.filter(i => ['sent', 'preparing', 'ready'].includes(i.status));
+          
+          if (user?.role === 'expo') {
+            const isAllReady = relevantItems.length > 0 && relevantItems.every(i => i.status === 'ready');
+            if (isAllReady) {
+              updateOrderStatus(order.id, 'ready_to_serve');
+            }
+          } else {
+            // For cook/bartender, find first sent/preparing and bump it
+            const itemToBump = relevantItems.find(i => i.status === 'sent') || relevantItems.find(i => i.status === 'preparing');
+            if (itemToBump) {
+              const nextStatus = itemToBump.status === 'sent' ? 'preparing' : 'ready';
+              updateItemStatus(order.id, itemToBump.id, nextStatus);
+            }
+          }
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeOrders, selectedIndex, selectedRecipeItem, user?.role]);
 
   const updateItemStatus = async (orderId: string, itemId: string, newStatus: string) => {
     setUpdating(itemId);
@@ -94,10 +137,6 @@ const KDSPage = () => {
     }));
   };
 
-  // Filter out orders where all items are 'served'
-  const activeOrders = orders.filter(order => 
-    order.items.some(item => ['new', 'preparing', 'ready'].includes(item.status))
-  );
 
   const isBar = user?.role === 'bartender';
   const isExpo = user?.role === 'expo';
@@ -145,11 +184,12 @@ const KDSPage = () => {
       ) : (
         <div className="flex-1 overflow-y-auto pb-12 pr-2 custom-scrollbar">
           <div className="flex flex-col gap-4">
-            {activeOrders.map(order => {
+            {activeOrders.map((order, idx) => {
               const timeElapsed = Math.floor((new Date().getTime() - new Date(order.createdAt).getTime()) / 60000);
               const isCritical = timeElapsed > 15;
-              const isExpanded = expandedOrders[order.id];
-              const relevantItems = order.items.filter(i => ['new', 'preparing', 'ready'].includes(i.status));
+              const isExpanded = expandedOrders[order.id] || idx === selectedIndex;
+              const isSelected = idx === selectedIndex;
+              const relevantItems = order.items.filter(i => ['sent', 'preparing', 'ready'].includes(i.status));
               const totalQuantity = relevantItems.reduce((acc, curr) => acc + curr.quantity, 0);
               const orderTypeLabel = order.table ? `Table ${order.table.name}` : order.orderType.replace('_', ' ').toUpperCase();
 
@@ -159,8 +199,8 @@ const KDSPage = () => {
                 <Card 
                   key={order.id} 
                   noPadding 
-                  className={`shrink-0 flex flex-col border-l-[6px] shadow-sm transition-all duration-200 bg-surface-card cursor-pointer hover:shadow-md ${isCritical ? 'border-l-status-error' : 'border-l-brand-primary'}`}
-                  onClick={() => toggleOrder(order.id)}
+                  className={`shrink-0 flex flex-col border-l-[6px] shadow-sm transition-all duration-200 bg-surface-card cursor-pointer hover:shadow-md ${isCritical ? 'border-l-status-error' : 'border-l-brand-primary'} ${isSelected ? 'ring-2 ring-brand-primary' : ''}`}
+                  onClick={() => { toggleOrder(order.id); setSelectedIndex(idx); }}
                 >
                   {/* Compact Header (Always Visible) */}
                   <div className="p-4 flex justify-between items-center bg-surface-elevated">
@@ -181,8 +221,8 @@ const KDSPage = () => {
                       
                       <div className="hidden sm:flex items-center gap-3">
                         {/* Quick preview of statuses */}
-                        {relevantItems.some(i => i.status === 'new') && (
-                          <span className="w-2.5 h-2.5 rounded-full bg-status-warning" title="Has new items"></span>
+                        {relevantItems.some(i => i.status === 'sent') && (
+                          <span className="w-2.5 h-2.5 rounded-full bg-status-warning" title="Has sent items"></span>
                         )}
                         {relevantItems.some(i => i.status === 'preparing') && (
                           <span className="w-2.5 h-2.5 rounded-full bg-status-info" title="Has preparing items"></span>
@@ -227,7 +267,7 @@ const KDSPage = () => {
                           <div key={item.id} className="p-4 rounded-xl border border-border-default bg-surface-card shadow-sm group hover:border-brand-primary/30 transition-colors flex flex-col justify-between">
                             <div className="flex items-start gap-4">
                               <div className={`font-bold text-lg min-w-[2.5rem] h-[2.5rem] flex items-center justify-center rounded-lg shadow-sm border ${
-                                item.status === 'new' ? 'bg-status-warning-bg text-status-warning border-status-warning/20' : 
+                                item.status === 'sent' ? 'bg-status-warning-bg text-status-warning border-status-warning/20' : 
                                 item.status === 'preparing' ? 'bg-status-info-bg text-status-info border-status-info/20' : 
                                 'bg-status-success-bg text-status-success border-status-success/20'
                               }`}>
@@ -235,9 +275,18 @@ const KDSPage = () => {
                               </div>
                               
                               <div className="flex-1 pt-0.5">
-                                <p className={`font-semibold text-base ${item.status === 'ready' ? 'text-content-muted line-through' : 'text-content-primary'}`}>
-                                  {item.item.name}
-                                </p>
+                                <div className="flex items-center gap-2">
+                                  <p className={`font-semibold text-base ${item.status === 'ready' ? 'text-content-muted line-through' : 'text-content-primary'}`}>
+                                    {item.item.name}
+                                  </p>
+                                  <button 
+                                    onClick={(e) => { e.stopPropagation(); setSelectedRecipeItem(item); }}
+                                    className="p-1 text-content-muted hover:text-brand-primary transition-colors bg-surface-elevated rounded border border-border-default hover:border-brand-primary/50"
+                                    title="View Recipe"
+                                  >
+                                    <BookOpen className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
                                 {item.notes && item.status !== 'ready' && (
                                   <p className="text-sm text-status-error font-medium mt-1.5 bg-status-error-bg inline-block px-2.5 py-1 rounded-md border border-status-error/10">
                                     📝 {item.notes}
@@ -247,7 +296,7 @@ const KDSPage = () => {
                             </div>
 
                             <div className="flex gap-2 mt-4 pt-4 border-t border-border-default">
-                              {item.status === 'new' && !isExpo && (
+                              {item.status === 'sent' && !isExpo && (
                                 <button 
                                   onClick={() => updateItemStatus(order.id, item.id, 'preparing')}
                                   disabled={updating === item.id}
@@ -289,6 +338,11 @@ const KDSPage = () => {
           </div>
         </div>
       )}
+      <RecipeModal 
+        isOpen={!!selectedRecipeItem} 
+        onClose={() => setSelectedRecipeItem(null)} 
+        item={selectedRecipeItem} 
+      />
     </div>
   );
 };

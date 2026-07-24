@@ -26,7 +26,7 @@ const ReservationModal: React.FC<ReservationModalProps> = ({
     guestCount: 2,
     tableId: '',
     specialRequests: '',
-    status: 'pending' as const
+    status: 'pending' as Reservation['status']
   });
 
   const { data: tables = [] } = useQuery({
@@ -180,7 +180,7 @@ const ReservationModal: React.FC<ReservationModalProps> = ({
                 className="ui-input ui-input-md w-full bg-surface-bg"
               >
                 <option value="">Any Table</option>
-                {tables.map(t => (
+                {tables.map((t: any) => (
                   <option key={t.id} value={t.id}>{t.name} (Cap: {t.capacity})</option>
                 ))}
               </select>

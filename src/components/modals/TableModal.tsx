@@ -3,6 +3,8 @@ import ReactDOM from 'react-dom';
 import { X, UtensilsCrossed } from 'lucide-react';
 import { RestaurantTable } from '@/services/table.service';
 import { useNavigate } from 'react-router-dom';
+import api from '@/services/api';
+import toast from 'react-hot-toast';
 
 interface TableModalProps {
   isOpen: boolean;
@@ -24,6 +26,25 @@ const STATUS_OPTIONS = [
 
 const TableModal: React.FC<TableModalProps> = ({ isOpen, onClose, table, onUpdateStatus, onDeleteTable, isManager }) => {
   const navigate = useNavigate();
+  const [isOpeningSession, setIsOpeningSession] = React.useState(false);
+
+  const handleSeatGuests = async () => {
+    if (!table) return;
+    setIsOpeningSession(true);
+    try {
+      const res = await api.post('/sessions', {
+        tableId: table.id,
+        guestCount: 2 // Or prompt for it
+      });
+      toast.success('Table Session started');
+      navigate(`/pos?tableId=${table.id}&tableName=${encodeURIComponent(table.name)}&sessionId=${res.data.data.id}`);
+    } catch (err) {
+      toast.error('Failed to open session');
+    } finally {
+      setIsOpeningSession(false);
+      onClose();
+    }
+  };
 
   if (!isOpen || !table) return null;
 
@@ -72,17 +93,30 @@ const TableModal: React.FC<TableModalProps> = ({ isOpen, onClose, table, onUpdat
             </div>
           </div>
           
-          <div className="pt-3">
-            <button
-              onClick={() => {
-                onClose();
-                navigate(`/pos?tableId=${table.id}&tableName=${encodeURIComponent(table.name)}`);
-              }}
-              className="w-full flex items-center justify-center gap-2 py-3 bg-brand-primary text-white rounded-lg hover:bg-brand-secondary transition-all shadow-md font-medium"
-            >
-              <UtensilsCrossed className="w-5 h-5" />
-              Take Order
-            </button>
+          <div className="pt-3 flex gap-2">
+            {table.status === 'available' ? (
+              <button
+                onClick={handleSeatGuests}
+                disabled={isOpeningSession}
+                className="w-full flex items-center justify-center gap-2 py-3 bg-status-success text-white rounded-lg hover:bg-status-success/90 transition-all shadow-md font-medium"
+              >
+                <UtensilsCrossed className="w-5 h-5" />
+                {isOpeningSession ? 'Opening...' : 'Seat Guests'}
+              </button>
+            ) : (
+              <button
+                onClick={() => {
+                  onClose();
+                  // For now, if occupied, we just send tableId. 
+                  // Next we should fetch the active sessionId for this table before navigating.
+                  navigate(`/pos?tableId=${table.id}&tableName=${encodeURIComponent(table.name)}`);
+                }}
+                className="w-full flex items-center justify-center gap-2 py-3 bg-brand-primary text-white rounded-lg hover:bg-brand-secondary transition-all shadow-md font-medium"
+              >
+                <UtensilsCrossed className="w-5 h-5" />
+                Take Order
+              </button>
+            )}
           </div>
           
           {isManager && onDeleteTable && (

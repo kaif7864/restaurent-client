@@ -17,6 +17,7 @@ export const APP_CONFIG = {
   timezone:     'Asia/Kolkata',
   dateFormat:   'DD/MM/YYYY',
   timeFormat:   'HH:mm',
+  taxRate:      0.05, // 5% default tax
 
   // ── PAGINATION ──
   defaultPageSize: 20,

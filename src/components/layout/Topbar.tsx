@@ -1,11 +1,47 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuthStore } from '@/stores/authStore';
-import { Bell, Search, LogOut, User as UserIcon } from 'lucide-react';
+import { Bell, Search, LogOut, User as UserIcon, Clock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import api from '@/services/api';
+import toast from 'react-hot-toast';
 
 const Topbar = () => {
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
+  const [isClockedIn, setIsClockedIn] = useState(false);
+
+  useEffect(() => {
+    // Check if user is clocked in
+    const checkStatus = async () => {
+      try {
+        if (!user) return;
+        const res = await api.get(`/staff/time-logs?userId=${user.id}`);
+        const logs = res.data.data;
+        if (logs.length > 0 && !logs[0].clockOut) {
+          setIsClockedIn(true);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    checkStatus();
+  }, [user]);
+
+  const toggleClock = async () => {
+    try {
+      if (isClockedIn) {
+        await api.post(`/staff/${user?.id}/clock-out`);
+        toast.success('Clocked out successfully');
+        setIsClockedIn(false);
+      } else {
+        await api.post(`/staff/${user?.id}/clock-in`);
+        toast.success('Clocked in successfully');
+        setIsClockedIn(true);
+      }
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Action failed');
+    }
+  };
 
   const handleLogout = () => {
     logout();
@@ -29,6 +65,19 @@ const Topbar = () => {
 
       {/* Right side: Actions & Profile */}
       <div className="flex items-center space-x-4">
+        {/* Clock In/Out */}
+        <button 
+          onClick={toggleClock}
+          className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-bold transition-colors shadow-sm border ${
+            isClockedIn 
+              ? 'bg-status-success-bg text-status-success border-status-success/30 hover:bg-status-success/10' 
+              : 'bg-surface-elevated text-content-secondary border-border-default hover:text-brand-primary'
+          }`}
+        >
+          <Clock className="w-4 h-4" />
+          {isClockedIn ? 'Clocked In' : 'Clock In'}
+        </button>
+
         {/* Notifications */}
         <button className="relative p-2 text-content-secondary hover:text-brand-primary hover:bg-brand-primary/10 rounded-full transition-colors">
           <Bell className="w-5 h-5" />
