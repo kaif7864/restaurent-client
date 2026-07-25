@@ -46,7 +46,7 @@ const AuditLogsPage = () => {
                 <td className="p-4 text-content-secondary font-mono">{new Date(log.createdAt).toLocaleString()}</td>
                 <td className="p-4 text-content-primary font-bold">
                   {log.user?.name || 'System'}
-                  <span className="block text-xs text-content-muted font-normal capitalize">{log.user?.role}</span>
+                  <span className="block text-xs text-content-muted font-normal capitalize">{log.user?.roles?.join(', ')}</span>
                 </td>
                 <td className="p-4 text-content-primary">
                   <div className="flex items-center gap-2">

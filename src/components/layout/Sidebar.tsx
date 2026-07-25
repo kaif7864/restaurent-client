@@ -2,6 +2,7 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { APP_CONFIG } from '@/config/app.config';
 import { useAuthStore } from '@/stores/authStore';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { 
   LayoutDashboard, 
   MenuSquare, 
@@ -48,20 +49,30 @@ const ALL_NAV_ITEMS: NavItem[] = [
 
 // What each role can see in the manager dashboard sidebar
 const ROLE_NAV_MAP: Record<string, string[]> = {
-  owner:   ['Dashboard', 'Profit & Loss', 'Tax Report', 'Menu', 'Tables', 'Order History', 'Reservations', 'Inventory', 'Suppliers', 'Transactions', 'Audit Logs', 'Staff', 'Payroll', 'Settings'],
-  manager: ['Dashboard', 'Menu', 'Tables', 'POS', 'Order Status', 'Order History', 'Checkout', 'Reservations', 'Inventory', 'Transactions', 'Audit Logs', 'Staff', 'Schedule', 'Attendance', 'Feedback'],
-  waiter:  ['Tables', 'POS', 'Order Status', 'My Orders', 'Tips'],
+  owner:   ['Dashboard', 'Profit & Loss', 'Tax Report', 'Menu', 'Tables', 'POS', 'Order Status', 'Order History', 'Checkout', 'Reservations', 'Waitlist', 'Inventory', 'Suppliers', 'Transactions', 'Audit Logs', 'Staff', 'Payroll', 'Settings'],
+  manager: ['Dashboard', 'Menu', 'Tables', 'POS', 'Order Status', 'Order History', 'Checkout', 'Reservations', 'Waitlist', 'Inventory', 'Transactions', 'Audit Logs', 'Staff', 'Schedule', 'Attendance', 'Feedback'],
+  waiter:  ['Tables', 'POS', 'Order Status', 'Order History', 'Checkout', 'My Orders', 'Tips'],
   host:    ['Tables', 'Reservations', 'Waitlist'],
-  cashier: ['Checkout', 'Transactions'],
+  cashier: ['Checkout', 'Order Status', 'Transactions'],
   busser:  ['Tables'],
+  cook:    ['KDS', 'Kitchen Inventory'],
+  bartender: ['Bar KDS', 'Bar Inventory'],
   expo:    ['Order Status'],
+  delivery: ['Delivery Orders'],
+  inventory_manager: ['Inventory', 'Suppliers'],
+  accountant: ['Transactions', 'Profit & Loss', 'Tax Report', 'Payroll'],
+  floor_manager: ['Tables', 'POS', 'Order Status', 'Staff', 'Attendance', 'Feedback'],
 };
 
 const Sidebar = () => {
   const { user } = useAuthStore();
-  const role = user?.role || 'waiter';
+  const restaurantName = useSettingsStore(state => state.settings?.name || APP_CONFIG.name);
+  const roles = user?.roles || ['waiter'];
 
-  const allowedNames = ROLE_NAV_MAP[role] ?? ROLE_NAV_MAP['waiter'];
+  const allowedNames = Array.from(new Set(
+    roles.flatMap(role => ROLE_NAV_MAP[role] || [])
+  ));
+  
   const navItems = ALL_NAV_ITEMS.filter(item => allowedNames.includes(item.name));
 
   return (
@@ -71,15 +82,17 @@ const Sidebar = () => {
         <div className="w-8 h-8 bg-brand-primary rounded-lg flex items-center justify-center mr-3 shadow-elevated">
           <ChefHat className="w-5 h-5 text-white" />
         </div>
-        <span className="font-display font-bold text-xl text-white">
-          {APP_CONFIG.name}
+        <span className="font-display font-bold text-xl text-white truncate max-w-[150px]">
+          {restaurantName}
         </span>
       </div>
 
       {/* Role Badge */}
       <div className="px-6 py-3 border-b border-sidebar-border/50">
-        <span className="text-xs font-semibold text-gray-400 uppercase tracking-widest">
-          {role.charAt(0).toUpperCase() + role.slice(1)} Panel
+        <span className="text-xs font-semibold text-gray-400 uppercase tracking-widest block truncate" title={roles.join(', ')}>
+          {roles.length > 2 
+            ? `${roles[0]} + ${roles.length - 1} roles` 
+            : roles.map(r => r.charAt(0).toUpperCase() + r.slice(1)).join(' + ')} Panel
         </span>
       </div>
 

@@ -3,16 +3,20 @@ import { useQuery } from '@tanstack/react-query';
 import api from '@/services/api';
 import Modal from '@/components/ui/Modal';
 import { FileText, Printer, Download } from 'lucide-react';
-import { APP_CONFIG } from '@/config/app.config';
+import { useSettingsStore } from '@/stores/settingsStore';
 
 interface ZReportModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-const formatCurrency = (amount: number) => `${APP_CONFIG.currencySymbol}${Number(amount).toFixed(2)}`;
 
 const ZReportModal: React.FC<ZReportModalProps> = ({ isOpen, onClose }) => {
+  const getCurrencySymbol = useSettingsStore(state => state.getCurrencySymbol);
+  const restaurantName = useSettingsStore(state => state.settings?.name || APP_CONFIG.name);
+  
+  const formatCurrency = (amount: number) => `${getCurrencySymbol()}${Number(amount).toFixed(2)}`;
+
   const { data: report, isLoading } = useQuery({
     queryKey: ['z-report'],
     queryFn: async () => {
@@ -35,7 +39,7 @@ const ZReportModal: React.FC<ZReportModalProps> = ({ isOpen, onClose }) => {
       ) : report ? (
         <div className="space-y-6 pb-4" id="z-report-content">
             <div className="text-center border-b border-border-default pb-6">
-              <h2 className="text-2xl font-black font-display text-content-primary">{APP_CONFIG.name}</h2>
+              <h2 className="text-2xl font-black font-display text-content-primary">{restaurantName}</h2>
               <p className="text-content-secondary mt-1">Z-Report / End of Day</p>
               <p className="text-sm text-content-muted mt-2">Generated on: {new Date().toLocaleString()}</p>
             </div>

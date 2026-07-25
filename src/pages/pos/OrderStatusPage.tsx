@@ -39,7 +39,8 @@ const OrderStatusPage = () => {
   const [voidItemConfirm, setVoidItemConfirm] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const { user } = useAuthStore();
-  const isManager = user?.role === 'owner' || user?.role === 'manager';
+  const isOwner = user?.roles?.includes('owner');
+  const isManager = isOwner || user?.roles?.includes('manager');
 
   const fetchOrders = async () => {
     try {
@@ -281,7 +282,7 @@ const OrderStatusPage = () => {
                         <CheckCircle className="w-4 h-4" /> Served
                       </button>
                     )}
-                    {isManager && (
+                    {isOwner && (
                       <button
                         onClick={(e) => { e.stopPropagation(); handleVoidOrder(order.id); }}
                         className="bg-status-error text-white hover:brightness-110 text-xs px-3 py-1.5 rounded-lg font-bold shadow-md active:scale-95 transition-all flex items-center gap-1 ml-2"
@@ -333,7 +334,7 @@ const OrderStatusPage = () => {
                                   {s.label}
                                 </span>
                               )}
-                              {item.status === 'sent' && (
+                              {isOwner && item.status === 'sent' && (
                                 <button
                                   onClick={(e) => { e.stopPropagation(); handleVoidItem(item.id); }}
                                   className="text-status-error hover:bg-status-error-bg p-2 rounded-lg transition-colors border border-transparent hover:border-status-error/30"

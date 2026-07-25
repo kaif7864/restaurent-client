@@ -8,6 +8,7 @@ import MenuCategoryModal from '@/components/modals/MenuCategoryModal';
 import MenuItemModal from '@/components/modals/MenuItemModal';
 import { DietaryTag } from '@/components/ui/DietaryTag';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useAuthStore } from '@/stores/authStore';
 
 const MenuPage = () => {
   const [categories, setCategories] = useState<MenuCategory[]>([]);
@@ -17,6 +18,8 @@ const MenuPage = () => {
   const [isItemModalOpen, setIsItemModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<MenuCategory | null>(null);
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
+  const { user } = useAuthStore();
+  const isOwner = user?.roles?.some(r => ['owner', 'manager'].includes(r));
   const [searchQuery, setSearchQuery] = useState('');
 
   const handleToggleAvailability = async (item: MenuItem) => {
@@ -200,12 +203,14 @@ const MenuPage = () => {
                 >
                   <Edit2 className="w-4 h-4" />
                 </button>
-                <button
-                  onClick={() => handleDeleteCategory(category.id)}
-                  className="text-content-secondary hover:text-status-error p-1"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                {isOwner && (
+                  <button
+                    onClick={() => handleDeleteCategory(category.id)}
+                    className="text-content-secondary hover:text-status-error p-1"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -262,12 +267,14 @@ const MenuPage = () => {
                             >
                               <Edit2 className="w-4 h-4" />
                             </button>
-                            <button
-                              onClick={() => handleDeleteItem(item.id)}
-                              className="text-content-secondary hover:text-status-error transition-colors p-1.5 hover:bg-status-error-bg rounded-lg"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            {isOwner && (
+                              <button
+                                onClick={() => handleDeleteItem(item.id)}
+                                className="text-content-secondary hover:text-status-error transition-colors p-1.5 hover:bg-status-error-bg rounded-lg"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
                         </div>
                       </div>

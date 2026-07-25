@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { tableService, RestaurantTable } from '@/services/table.service';
 import { Plus, Users, Utensils, AlertCircle, RefreshCw } from 'lucide-react';
@@ -22,7 +22,10 @@ const STATUS_COLORS = {
 const TablesPage = () => {
   const { user } = useAuthStore();
   const queryClient = useQueryClient();
-  const isManager = user?.role === 'owner' || user?.role === 'manager';
+  const roles = user?.roles || [];
+  const isOwner = roles.includes('owner');
+  const isManager = isOwner || roles.includes('manager');
+  const isBusserOnly = roles.length === 1 && roles.includes('busser');
   const [selectedTable, setSelectedTable] = useState<RestaurantTable | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [tableToDelete, setTableToDelete] = useState<string | null>(null);
@@ -33,7 +36,7 @@ const TablesPage = () => {
     queryFn: tableService.getTables,
   });
 
-  const tables = user?.role === 'busser' 
+  const tables = isBusserOnly
     ? allTables.filter((t: RestaurantTable) => t.status === 'needs_cleaning' || t.status === 'cleaning')
     : allTables;
 
@@ -98,7 +101,7 @@ const TablesPage = () => {
           <p className="text-sm text-content-secondary mt-1">Manage seating arrangements and table status</p>
         </div>
         
-        {isManager && (
+        {isOwner && (
           <div className="flex gap-3">
             <button 
               onClick={() => setIsAddModalOpen(true)}
@@ -132,7 +135,7 @@ const TablesPage = () => {
           <div className="flex flex-col items-center justify-center h-full text-content-muted border-2 border-dashed border-border-default rounded-2xl p-12">
             <AlertCircle className="w-12 h-12 mb-4 opacity-50" />
             <p className="text-lg font-medium text-content-primary">No tables added yet</p>
-            {isManager && <p className="text-sm mt-1">Click 'Add Table' to build your floor plan.</p>}
+            {isOwner && <p className="text-sm mt-1">Click 'Add Table' to build your floor plan.</p>}
           </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
@@ -179,6 +182,7 @@ const TablesPage = () => {
         onUpdateStatus={handleStatusChange}
         onDeleteTable={handleDeleteTable}
         isManager={isManager}
+        isOwner={isOwner}
       />
       
       <AddTableModal

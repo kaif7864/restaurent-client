@@ -10,7 +10,7 @@ import { useAuthStore } from '@/stores/authStore';
 const KitchenInventoryPage = () => {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
-  const isOwner = user?.role === 'owner';
+  const canEdit = user?.roles?.some(r => ['owner', 'cook', 'kitchen', 'bartender'].includes(r));
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<any>(null);
@@ -63,7 +63,7 @@ const KitchenInventoryPage = () => {
             Current ingredient stock levels
           </p>
         </div>
-        {isOwner && (
+        {canEdit && (
           <button 
             onClick={() => { setEditingItem({ name: '', category: 'Produce', unit: 'kg', stock: 0, minStock: 5 }); setIsModalOpen(true); }}
             className="ui-button ui-button-md bg-brand-primary text-white"
@@ -122,7 +122,7 @@ const KitchenInventoryPage = () => {
                   />
                 </div>
               </div>
-              {isOwner && (
+              {canEdit && (
                 <button 
                   onClick={() => { setEditingItem(item); setIsModalOpen(true); }}
                   className="w-full ui-button bg-surface-elevated text-content-secondary hover:text-brand-primary border border-border-default mt-2"

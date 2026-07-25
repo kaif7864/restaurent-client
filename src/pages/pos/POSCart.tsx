@@ -1,5 +1,6 @@
 import React from 'react';
 import { usePOSStore } from '@/stores/posStore';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { Button } from '@/components/ui/Button';
 import { Minus, Plus, Trash2, Receipt, AlertCircle } from 'lucide-react';
 import api from '@/services/api';
@@ -19,7 +20,10 @@ const POSCart = () => {
   const tableId = searchParams.get('tableId');
   const tableName = searchParams.get('tableName');
   const sessionId = searchParams.get('sessionId');
-  const isManager = user?.role === 'owner' || user?.role === 'manager';
+  const isManager = user?.roles?.includes('owner') || user?.roles?.includes('manager');
+  
+  const getCurrencySymbol = useSettingsStore(state => state.getCurrencySymbol);
+  const taxRate = useSettingsStore(state => state.settings?.taxRate ?? 5) / 100;
 
   const handlePlaceOrder = async () => {
     if (cart.length === 0) return;
@@ -117,7 +121,7 @@ const POSCart = () => {
                   )}
                 </div>
                 <span className="font-semibold text-content-primary text-sm whitespace-nowrap mt-0.5">
-                  ₹{itemTotalPrice.toFixed(2)}
+                  {getCurrencySymbol()}{itemTotalPrice.toFixed(2)}
                 </span>
               </div>
               
@@ -184,18 +188,18 @@ const POSCart = () => {
       <div className="p-5 bg-surface-card border-t border-border-default space-y-3 z-10 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
         <div className="flex justify-between text-sm text-content-secondary">
           <span>Subtotal</span>
-          <span>₹{getSubtotal().toFixed(2)}</span>
+          <span>{getCurrencySymbol()}{getSubtotal().toFixed(2)}</span>
         </div>
         <div className="flex justify-between text-sm text-content-secondary">
-          <span>GST (5%)</span>
-          <span>₹{getTax().toFixed(2)}</span>
+          <span>Tax ({(taxRate * 100).toFixed(1)}%)</span>
+          <span>{getCurrencySymbol()}{getTax().toFixed(2)}</span>
         </div>
         
         <div className="h-px bg-border-strong my-1"></div>
         
         <div className="flex justify-between items-center">
           <span className="text-sm font-semibold text-content-primary uppercase tracking-wider">Total</span>
-          <span className="text-xl font-bold text-brand-primary">₹{getTotal().toFixed(2)}</span>
+          <span className="text-xl font-bold text-brand-primary">{getCurrencySymbol()}{getTotal().toFixed(2)}</span>
         </div>
 
         {tableId && !isManager && (

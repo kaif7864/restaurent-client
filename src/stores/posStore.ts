@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { useSettingsStore } from './settingsStore';
 import { MenuItem } from '@/services/menu.service';
 
 export interface CartItemModifier {
@@ -44,7 +45,6 @@ export const usePOSStore = create<POSState>((set, get) => ({
   cart: [],
   orderType: 'dine_in',
   tableId: null,
-  taxRate: 0.05, // 5% GST
 
   setOrderType: (type) => set({ orderType: type }),
   
@@ -123,8 +123,9 @@ export const usePOSStore = create<POSState>((set, get) => ({
   },
 
   getTax: () => {
-    const { getSubtotal, taxRate } = get();
-    return getSubtotal() * taxRate;
+    const { getSubtotal } = get();
+    const taxRate = useSettingsStore.getState().settings?.taxRate ?? 5;
+    return getSubtotal() * (taxRate / 100);
   },
 
   getTotal: () => {

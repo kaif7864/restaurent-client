@@ -2,16 +2,19 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/services/api';
 import { CreditCard, Banknote, Landmark, CheckCircle, Search, Clock, ChevronRight, Receipt, ArrowRightLeft } from 'lucide-react';
-import { APP_CONFIG } from '@/config/app.config';
+import { useSettingsStore } from '@/stores/settingsStore';
 import TransferTableModal from '@/components/modals/TransferTableModal';
 import CashfreeModal from '@/components/modals/CashfreeModal';
-
-const formatCurrency = (amount: number) => {
-  return `${APP_CONFIG.currencySymbol}${Number(amount).toFixed(2)}`;
-};
+import PrintBillModal from '@/components/modals/PrintBillModal';
 
 const CheckoutPage = () => {
   const queryClient = useQueryClient();
+  const getCurrencySymbol = useSettingsStore(state => state.getCurrencySymbol);
+  const taxRate = useSettingsStore(state => state.settings?.taxRate ?? 5) / 100;
+  
+  const formatCurrency = (amount: number) => {
+    return `${getCurrencySymbol()}${Number(amount).toFixed(2)}`;
+  };
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'upi'>('cash');
   const [paymentAmount, setPaymentAmount] = useState<string>('');
@@ -24,6 +27,7 @@ const CheckoutPage = () => {
 
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [isCashfreeModalOpen, setIsCashfreeModalOpen] = useState(false);
+  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
 
   const { data: activeSessions = [], isLoading } = useQuery({
     queryKey: ['activeSessions'],
@@ -110,14 +114,14 @@ const CheckoutPage = () => {
         selectedSession?.orders?.forEach((o: any) => {
           o.items?.forEach((i: any) => {
             if (newSet.has(i.id)) {
-              selectedTotal += Number(i.totalPrice) * (1 + APP_CONFIG.taxRate); // Include tax approximation
+              selectedTotal += Number(i.totalPrice) * (1 + taxRate); // Include tax approximation
             }
           });
         });
       } else if (selectedDirectOrder) {
         selectedDirectOrder?.items?.forEach((i: any) => {
           if (newSet.has(i.id)) {
-            selectedTotal += Number(i.totalPrice) * (1 + APP_CONFIG.taxRate);
+            selectedTotal += Number(i.totalPrice) * (1 + taxRate);
           }
         });
       }
@@ -385,7 +389,16 @@ const CheckoutPage = () => {
                 </div>
               ) : (
                 <>
-                  <h3 className="text-sm font-bold text-content-primary uppercase tracking-wider mb-4">Payment Method</h3>
+                  <div className="flex justify-between items-center mb-4">
+                    <h3 className="text-sm font-bold text-content-primary uppercase tracking-wider">Payment Method</h3>
+                    <button 
+                      onClick={() => setIsPrintModalOpen(true)}
+                      className="text-brand-primary hover:text-brand-secondary text-sm font-bold flex items-center"
+                    >
+                      <Receipt className="w-4 h-4 mr-1" />
+                      Print Bill
+                    </button>
+                  </div>
                   <div className="grid grid-cols-3 gap-4 mb-6">
                     <button
                       onClick={() => setPaymentMethod('cash')}
@@ -435,7 +448,7 @@ const CheckoutPage = () => {
                       )}
                     </div>
                     <div className="relative">
-                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-content-muted font-bold">{APP_CONFIG.currencySymbol}</span>
+                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-content-muted font-bold">{getCurrencySymbol()}</span>
                       <input 
                         type="number"
                         value={paymentAmount}
@@ -504,6 +517,16 @@ const CheckoutPage = () => {
               payDirectOrder.mutate({ orderId: selectedDirectOrder.id, amount: Number(paymentAmount) || 0, method: paymentMethod });
             }
           }}
+        />
+      )}
+
+      {(activeBill || selectedDirectOrder) && (
+        <PrintBillModal
+          isOpen={isPrintModalOpen}
+          onClose={() => setIsPrintModalOpen(false)}
+          bill={activeBill || selectedDirectOrder}
+          table={selectedSession?.table}
+          orderType={selectedSession?.orderType || selectedDirectOrder?.type}
         />
       )}
     </div>

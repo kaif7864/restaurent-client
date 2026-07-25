@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/services/api';
 import { Card } from '@/components/ui/Card';
-import { Plus, Edit2, Trash2, Shield, Mail, Key } from 'lucide-react';
+import { Plus, Edit2, Trash2, Shield, Mail, Key, User, Lock, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Modal from '@/components/ui/Modal';
 import { useAuthStore } from '@/stores/authStore';
@@ -11,16 +11,16 @@ interface User {
   id: string;
   name: string;
   email: string;
-  role: string;
+  roles: string[];
   isActive: boolean;
 }
 
-const ROLES = ['manager', 'host', 'waiter', 'bartender', 'cook', 'expo', 'busser', 'cashier'];
+const ROLES = ['owner', 'manager', 'host', 'waiter', 'bartender', 'cook', 'expo', 'busser', 'cashier', 'delivery', 'inventory_manager', 'accountant', 'floor_manager'];
 
 const StaffPage = () => {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
-  const isOwner = user?.role === 'owner';
+  const isOwner = user?.roles?.includes('owner');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<Partial<User> | null>(null);
@@ -62,13 +62,13 @@ const StaffPage = () => {
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingUser?.name || !editingUser?.email || !editingUser?.role) {
-      return toast.error('Fill required fields');
+    if (!editingUser?.name || !editingUser?.email || !editingUser?.roles?.length) {
+      return toast.error('Fill required fields and select at least one role');
     }
     saveMutation.mutate({
       name: editingUser.name,
       email: editingUser.email,
-      role: editingUser.role,
+      roles: editingUser.roles,
       isActive: editingUser.isActive ?? true,
       ...(password ? { password } : {})
     });
@@ -98,7 +98,7 @@ const StaffPage = () => {
           </div>
           {isOwner && (
             <button 
-              onClick={() => { setEditingUser({ role: 'waiter', isActive: true }); setIsModalOpen(true); }}
+              onClick={() => { setEditingUser({ roles: ['waiter'], isActive: true }); setIsModalOpen(true); }}
               className="ui-button ui-button-md bg-brand-primary text-white"
             >
               <Plus className="w-5 h-5 mr-1" /> Add Staff
@@ -122,13 +122,35 @@ const StaffPage = () => {
               </thead>
               <tbody>
                 {staff.map((user: any) => (
-                  <tr key={user.id} className="border-b border-border-default hover:bg-surface-bg/50 transition-colors">
-                    <td className="p-4 font-bold text-content-primary">{user.name}</td>
-                    <td className="p-4 text-content-secondary flex items-center gap-2">
-                      <Mail className="w-4 h-4" /> {user.email}
+                  <tr key={user.id} className="border-b border-border-default hover:bg-surface-bg/80 transition-colors group">
+                    <td className="p-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-brand-primary/10 flex items-center justify-center font-black text-brand-primary border border-brand-primary/20 shrink-0 shadow-sm transition-transform group-hover:scale-105">
+                          {user.name?.charAt(0).toUpperCase() || 'U'}
+                        </div>
+                        <div>
+                          <p className="font-bold text-content-primary">{user.name}</p>
+                        </div>
+                      </div>
                     </td>
-                    <td className="p-4 text-content-secondary capitalize flex items-center gap-2">
-                      <Shield className="w-4 h-4" /> {user.role}
+                    <td className="p-4 text-content-secondary">
+                      <div className="flex items-center gap-2 text-sm">
+                        <Mail className="w-4 h-4 text-content-muted" /> {user.email}
+                      </div>
+                    </td>
+                    <td className="p-4">
+                      <div className="flex flex-wrap gap-1.5">
+                        {user.roles?.slice(0, 3).map((r: string) => (
+                          <span key={r} className="px-2 py-0.5 bg-surface-bg border border-border-default rounded text-[10px] font-bold uppercase text-content-secondary whitespace-nowrap shadow-sm">
+                            {r.replace('_', ' ')}
+                          </span>
+                        ))}
+                        {(user.roles?.length || 0) > 3 && (
+                          <span className="px-2 py-0.5 bg-surface-elevated border border-border-default rounded text-[10px] font-bold uppercase text-content-secondary shadow-sm" title={user.roles.slice(3).join(', ')}>
+                            +{(user.roles?.length || 0) - 3} more
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="p-4">
                       <span className={`px-2 py-1 text-xs font-bold rounded-full ${user.isActive ? 'bg-status-success-bg text-status-success' : 'bg-status-error-bg text-status-error'}`}>
@@ -174,12 +196,45 @@ const StaffPage = () => {
                   const duration = outTime ? ((outTime.getTime() - inTime.getTime()) / (1000 * 60 * 60)).toFixed(2) : '-';
                   
                   return (
-                    <tr key={log.id} className="border-b border-border-default hover:bg-surface-bg/50 transition-colors">
-                      <td className="p-4 font-bold text-content-primary">{log.user?.name}</td>
-                      <td className="p-4 text-content-secondary capitalize">{log.user?.role}</td>
-                      <td className="p-4 text-content-secondary">{inTime.toLocaleString()}</td>
-                      <td className="p-4 text-content-secondary">{outTime ? outTime.toLocaleString() : <span className="text-status-warning font-bold">Active</span>}</td>
-                      <td className="p-4 text-content-secondary font-mono">{duration}</td>
+                    <tr key={log.id} className="border-b border-border-default hover:bg-surface-bg/80 transition-colors">
+                      <td className="p-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-full bg-surface-elevated flex items-center justify-center font-bold text-content-primary border border-border-default shrink-0">
+                            {log.user?.name?.charAt(0).toUpperCase() || 'U'}
+                          </div>
+                          <span className="font-bold text-content-primary">{log.user?.name}</span>
+                        </div>
+                      </td>
+                      <td className="p-4">
+                        <div className="flex flex-wrap gap-1">
+                          {log.user?.roles?.slice(0, 2).map((r: string) => (
+                            <span key={r} className="px-1.5 py-0.5 bg-surface-bg border border-border-default rounded text-[9px] font-bold uppercase text-content-secondary">
+                              {r.replace('_', ' ')}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="p-4 text-content-secondary text-sm">
+                        <div className="flex flex-col">
+                          <span className="font-medium text-content-primary">{inTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                          <span className="text-xs">{inTime.toLocaleDateString()}</span>
+                        </div>
+                      </td>
+                      <td className="p-4 text-content-secondary text-sm">
+                        {outTime ? (
+                          <div className="flex flex-col">
+                            <span className="font-medium text-content-primary">{outTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                            <span className="text-xs">{outTime.toLocaleDateString()}</span>
+                          </div>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-1 bg-status-warning/10 text-status-warning border border-status-warning/20 rounded-md text-xs font-bold animate-pulse">
+                            <Clock className="w-3 h-3" /> Active Now
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-4 font-mono font-bold text-content-primary">
+                        {duration !== '-' ? `${duration}h` : '-'}
+                      </td>
                     </tr>
                   );
                 })}
@@ -194,27 +249,71 @@ const StaffPage = () => {
 
       <Modal isOpen={isModalOpen} onClose={() => { setIsModalOpen(false); setEditingUser(null); setPassword(''); }} title={editingUser?.id ? "Edit Staff" : "Add Staff"}>
         <form onSubmit={handleSave} className="space-y-4">
-          <div>
-            <label className="text-sm font-semibold mb-1 block">Name</label>
-            <input type="text" className="ui-input w-full" value={editingUser?.name || ''} onChange={e => setEditingUser(prev => ({ ...prev, name: e.target.value }))} required />
+          <div className="space-y-1.5">
+            <label className="text-sm font-semibold text-content-primary">Full Name</label>
+            <div className="relative">
+              <User className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-content-muted" />
+              <input type="text" className="ui-input ui-input-md w-full pl-10" placeholder="e.g. John Doe" value={editingUser?.name || ''} onChange={e => setEditingUser(prev => ({ ...prev, name: e.target.value }))} required />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-sm font-semibold text-content-primary">Email Address</label>
+            <div className="relative">
+              <Mail className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-content-muted" />
+              <input type="email" className="ui-input ui-input-md w-full pl-10" placeholder="e.g. john@savory.app" value={editingUser?.email || ''} onChange={e => setEditingUser(prev => ({ ...prev, email: e.target.value }))} required />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-sm font-semibold text-content-primary flex justify-between items-center">
+              Password {editingUser?.id && <span className="text-xs text-content-muted font-normal">(Leave blank to keep current)</span>}
+            </label>
+            <div className="relative">
+              <Lock className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-content-muted" />
+              <input type="password" className="ui-input ui-input-md w-full pl-10" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} required={!editingUser?.id} />
+            </div>
           </div>
           <div>
-            <label className="text-sm font-semibold mb-1 block">Email</label>
-            <input type="email" className="ui-input w-full" value={editingUser?.email || ''} onChange={e => setEditingUser(prev => ({ ...prev, email: e.target.value }))} required />
+            <label className="text-sm font-semibold mb-3 block text-content-primary">Roles</label>
+            <div className="flex flex-wrap gap-2">
+              {ROLES.map(r => {
+                const isSelected = editingUser?.roles?.includes(r) || false;
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => {
+                      const current = editingUser?.roles || [];
+                      const next = isSelected 
+                        ? current.filter(cr => cr !== r)
+                        : [...current, r];
+                      setEditingUser(prev => ({ ...prev, roles: next }));
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all border ${
+                      isSelected 
+                        ? 'bg-brand-primary/10 border-brand-primary text-brand-primary shadow-sm' 
+                        : 'bg-surface-bg border-border-default text-content-secondary hover:border-brand-primary/40 hover:text-content-primary'
+                    }`}
+                  >
+                    {r.replace('_', ' ').toUpperCase()}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <div>
-            <label className="text-sm font-semibold mb-1 block">Password {editingUser?.id && '(Leave blank to keep current)'}</label>
-            <input type="password" className="ui-input w-full" value={password} onChange={e => setPassword(e.target.value)} required={!editingUser?.id} />
-          </div>
-          <div>
-            <label className="text-sm font-semibold mb-1 block">Role</label>
-            <select className="ui-input w-full" value={editingUser?.role || 'waiter'} onChange={e => setEditingUser(prev => ({ ...prev, role: e.target.value }))}>
-              {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
-            </select>
-          </div>
-          <div className="flex items-center gap-2">
-            <input type="checkbox" id="isActive" checked={editingUser?.isActive ?? true} onChange={e => setEditingUser(prev => ({ ...prev, isActive: e.target.checked }))} />
-            <label htmlFor="isActive" className="text-sm font-semibold">Active Account</label>
+          <div className="pt-4 mt-2 border-t border-border-default flex items-center justify-between">
+            <div>
+              <p className="text-sm font-semibold text-content-primary">Active Account</p>
+              <p className="text-xs text-content-muted">Allow this user to log in</p>
+            </div>
+            <label className="relative inline-flex items-center cursor-pointer">
+              <input 
+                type="checkbox" 
+                className="sr-only peer" 
+                checked={editingUser?.isActive ?? true} 
+                onChange={e => setEditingUser(prev => ({ ...prev, isActive: e.target.checked }))} 
+              />
+              <div className="w-11 h-6 bg-surface-input rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-status-success"></div>
+            </label>
           </div>
           <button type="submit" className="ui-button ui-button-md bg-brand-primary text-white w-full">Save Staff</button>
         </form>

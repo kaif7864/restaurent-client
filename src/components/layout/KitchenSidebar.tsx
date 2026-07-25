@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { APP_CONFIG } from '@/config/app.config';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { useAuthStore } from '@/stores/authStore';
 import {
   ChefHat,
@@ -10,20 +11,28 @@ import {
   LogOut,
 } from 'lucide-react';
 
-const getNavForRole = (role: string) => {
-  if (role === 'bartender') {
-    return [
-      { name: 'Live Orders', path: '/bar', icon: <ClipboardList className="w-5 h-5" />, description: 'Active bar queue', end: true },
-      { name: 'Bar Inventory', path: '/bar/inventory', icon: <Package className="w-5 h-5" />, description: 'Liquor & mixers stock', end: false },
-    ];
+const getNavForRoles = (roles: string[]) => {
+  const items = [];
+  
+  if (roles.includes('cook') || roles.includes('kitchen') || roles.includes('owner') || roles.includes('manager')) {
+    items.push(
+      { name: 'Live Orders', path: '/kitchen', icon: <ClipboardList className="w-5 h-5" />, description: 'Active kitchen queue', end: true },
+      { name: 'Kitchen Inventory', path: '/kitchen/inventory', icon: <Package className="w-5 h-5" />, description: 'Ingredient stock levels', end: false }
+    );
   }
-  return [
-    { name: 'Live Orders', path: '/kitchen', icon: <ClipboardList className="w-5 h-5" />, description: 'Active kitchen queue', end: true },
-    { name: 'Kitchen Inventory', path: '/kitchen/inventory', icon: <Package className="w-5 h-5" />, description: 'Ingredient stock levels', end: false },
-  ];
+  
+  if (roles.includes('bartender') || roles.includes('owner') || roles.includes('manager')) {
+    items.push(
+      { name: 'Live Bar Orders', path: '/bar', icon: <ClipboardList className="w-5 h-5" />, description: 'Active bar queue', end: true },
+      { name: 'Bar Inventory', path: '/bar/inventory', icon: <Package className="w-5 h-5" />, description: 'Liquor & mixers stock', end: false }
+    );
+  }
+  
+  return items;
 };
 
 const KitchenSidebar = () => {
+  const restaurantName = useSettingsStore(state => state.settings?.name || APP_CONFIG.name);
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
 
@@ -40,8 +49,8 @@ const KitchenSidebar = () => {
           <ChefHat className="w-5 h-5 text-white" />
         </div>
         <div>
-          <span className="font-display font-bold text-base text-white leading-none">{APP_CONFIG.name}</span>
-          <p className="text-[10px] text-brand-primary font-semibold uppercase tracking-wider mt-0.5">Kitchen</p>
+          <span className="font-display font-bold text-base text-white leading-none truncate max-w-[120px]">{restaurantName}</span>
+          <span className="text-[10px] text-brand-secondary font-bold uppercase tracking-wider">Kitchen Display</span>
         </div>
       </div>
 
@@ -53,14 +62,14 @@ const KitchenSidebar = () => {
           </div>
           <div>
             <p className="text-sm font-semibold text-white leading-none">{user?.name || 'Chef'}</p>
-            <p className="text-xs text-gray-400 mt-0.5 capitalize">{user?.role}</p>
+            <p className="text-xs text-gray-400 mt-0.5 capitalize">{user?.roles?.join(', ')}</p>
           </div>
         </div>
       </div>
 
       {/* Kitchen Navigation */}
       <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
-        {getNavForRole(user?.role || 'cook').map((item) => (
+        {getNavForRoles(user?.roles || ['cook']).map((item) => (
           <NavLink
             key={item.name}
             to={item.path}

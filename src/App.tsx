@@ -50,29 +50,27 @@ const RoleRouter = () => {
   const { isAuthenticated, user } = useAuthStore();
   if (!isAuthenticated || !user) return <Navigate to="/login" replace />;
 
-  switch (user.role) {
-    case 'owner':
-    case 'manager':
-      return <Navigate to="/dashboard" replace />;
-    case 'host':
-      return <Navigate to="/reservations" replace />;
-    case 'waiter':
-      return <Navigate to="/pos" replace />;
-    case 'bartender':
-      return <Navigate to="/bar" replace />;
-    case 'cook':
-      return <Navigate to="/kitchen" replace />;
-    case 'expo':
-      return <Navigate to="/order-status" replace />;
-    case 'cashier':
-      return <Navigate to="/checkout" replace />;
-    case 'busser':
-      return <Navigate to="/tables" replace />;
-    default:
-      // Fallback for legacy 'kitchen'
-      if (user.role === 'kitchen') return <Navigate to="/kitchen" replace />;
-      return <Navigate to="/dashboard" replace />;
+  const roles = user.roles || [];
+  
+  if (roles.includes('owner') || roles.includes('manager')) {
+    return <Navigate to="/dashboard" replace />;
+  } else if (roles.includes('host')) {
+    return <Navigate to="/reservations" replace />;
+  } else if (roles.includes('waiter')) {
+    return <Navigate to="/pos" replace />;
+  } else if (roles.includes('bartender')) {
+    return <Navigate to="/bar" replace />;
+  } else if (roles.includes('cook') || roles.includes('kitchen')) {
+    return <Navigate to="/kitchen" replace />;
+  } else if (roles.includes('expo')) {
+    return <Navigate to="/order-status" replace />;
+  } else if (roles.includes('cashier')) {
+    return <Navigate to="/checkout" replace />;
+  } else if (roles.includes('busser')) {
+    return <Navigate to="/tables" replace />;
   }
+  
+  return <Navigate to="/dashboard" replace />;
 };
 
 import { ErrorBoundary } from './components/common/ErrorBoundary';

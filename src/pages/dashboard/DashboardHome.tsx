@@ -11,8 +11,7 @@ import {
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
 import { APP_CONFIG } from '@/config/app.config';
-
-const formatCurrency = (amount: number) => `${APP_CONFIG.currencySymbol}${Number(amount).toFixed(2)}`;
+import { useSettingsStore } from '@/stores/settingsStore';
 
 const PremiumMetricCard = ({ title, value, subtext, icon: Icon, color, trend, trendValue }: any) => (
   <Card className={`relative overflow-hidden group hover:-translate-y-1.5 transition-all duration-500 hover:shadow-2xl border-border-default`}>
@@ -44,6 +43,9 @@ const PremiumMetricCard = ({ title, value, subtext, icon: Icon, color, trend, tr
 
 const DashboardHome = () => {
   const { user } = useAuthStore();
+  const getCurrencySymbol = useSettingsStore(state => state.getCurrencySymbol);
+  const formatCurrency = (amount: number) => `${getCurrencySymbol()}${Number(amount).toFixed(2)}`;
+  
   const [isZReportOpen, setIsZReportOpen] = useState(false);
   
   // Fetch Analytics Data
@@ -116,7 +118,7 @@ const DashboardHome = () => {
             <span className="text-sm font-bold text-content-primary">System Online</span>
           </div>
           
-          {user?.role === 'owner' || user?.role === 'manager' ? (
+          {user?.roles?.includes('owner') || user?.roles?.includes('manager') ? (
             <button 
               onClick={() => setIsZReportOpen(true)}
               className="bg-brand-primary text-white px-4 py-2.5 rounded-xl font-bold shadow-sm hover:bg-brand-secondary transition-colors"
@@ -128,8 +130,8 @@ const DashboardHome = () => {
       </div>
 
       {/* ── TOP METRICS ROW ── */}
-      <div className={`grid grid-cols-1 sm:grid-cols-2 ${user?.role === 'owner' ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-6`}>
-        {user?.role === 'owner' ? (
+      <div className={`grid grid-cols-1 sm:grid-cols-2 ${user?.roles?.includes('owner') ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-6`}>
+        {user?.roles?.includes('owner') ? (
           <PremiumMetricCard 
             title="Today's Sales" 
             value={formatCurrency(metrics?.todaySales || 0)} 
@@ -148,7 +150,7 @@ const DashboardHome = () => {
             color="bg-brand-primary"
           />
         )}
-        {user?.role === 'owner' && (
+        {user?.roles?.includes('owner') && (
           <PremiumMetricCard 
             title="Today's Profit" 
             value={formatCurrency(metrics?.todayProfit || 0)} 
@@ -181,10 +183,10 @@ const DashboardHome = () => {
       </div>
 
       {/* ── MAIN CHARTS & LISTS ROW ── */}
-      <div className={`grid grid-cols-1 ${user?.role === 'owner' ? 'lg:grid-cols-3' : 'lg:grid-cols-2'} gap-6`}>
+      <div className={`grid grid-cols-1 ${user?.roles?.includes('owner') ? 'lg:grid-cols-3' : 'lg:grid-cols-2'} gap-6`}>
         
         {/* Revenue Chart - ONLY FOR OWNER */}
-        {user?.role === 'owner' && (
+        {user?.roles?.includes('owner') && (
         <Card className="lg:col-span-2 h-[420px] flex flex-col p-6 hover:shadow-lg transition-shadow border-border-default relative overflow-hidden group">
           <div className="absolute -bottom-32 -left-32 w-64 h-64 bg-brand-primary/5 rounded-full blur-3xl group-hover:bg-brand-primary/10 transition-all duration-700" />
           
@@ -228,7 +230,7 @@ const DashboardHome = () => {
         )}
 
         {/* Top Selling Items */}
-        <Card className={`col-span-1 h-[420px] flex flex-col p-6 hover:shadow-lg transition-shadow border-border-default relative overflow-hidden group ${user?.role !== 'owner' ? 'lg:col-span-2' : ''}`}>
+        <Card className={`col-span-1 h-[420px] flex flex-col p-6 hover:shadow-lg transition-shadow border-border-default relative overflow-hidden group ${!user?.roles?.includes('owner') ? 'lg:col-span-2' : ''}`}>
           <div className="absolute -bottom-24 -right-24 w-48 h-48 bg-brand-secondary/5 rounded-full blur-3xl group-hover:bg-brand-secondary/10 transition-all duration-700" />
           
           <h3 className="text-lg font-black font-display text-content-primary flex items-center gap-2 mb-6 relative z-10">

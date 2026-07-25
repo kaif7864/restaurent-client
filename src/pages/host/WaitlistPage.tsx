@@ -67,52 +67,89 @@ const WaitlistPage = () => {
         </div>
       </div>
 
-      <Card>
+      <Card className="bg-surface-elevated border-border-default shadow-sm mb-8">
+        <h2 className="text-base font-bold text-content-primary mb-4 flex items-center gap-2">
+          <Plus className="w-5 h-5 text-brand-primary" /> Add New Party
+        </h2>
         <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
           <div className="md:col-span-1">
-            <label className="text-sm font-semibold block mb-1">Name</label>
-            <input type="text" className="ui-input w-full" value={name} onChange={e => setName(e.target.value)} />
+            <label className="text-xs font-bold text-content-secondary uppercase tracking-wider block mb-1.5">Customer Name</label>
+            <input type="text" className="ui-input w-full bg-surface-bg" placeholder="e.g. John Doe" value={name} onChange={e => setName(e.target.value)} />
           </div>
           <div className="md:col-span-1">
-            <label className="text-sm font-semibold block mb-1">Phone</label>
-            <input type="text" className="ui-input w-full" value={phone} onChange={e => setPhone(e.target.value)} />
+            <label className="text-xs font-bold text-content-secondary uppercase tracking-wider block mb-1.5">Phone Number</label>
+            <input type="tel" maxLength={10} className="ui-input w-full bg-surface-bg" placeholder="e.g. 9876543210" value={phone} onChange={e => setPhone(e.target.value.replace(/\D/g, ''))} />
           </div>
           <div className="md:col-span-1">
-            <label className="text-sm font-semibold block mb-1">Guests</label>
-            <input type="number" className="ui-input w-full" value={count} onChange={e => setCount(e.target.value)} />
+            <label className="text-xs font-bold text-content-secondary uppercase tracking-wider block mb-1.5">Party Size</label>
+            <div className="relative">
+              <Users className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-content-muted" />
+              <input type="number" min="1" className="ui-input w-full bg-surface-bg pl-9" value={count} onChange={e => setCount(e.target.value)} />
+            </div>
           </div>
           <div className="md:col-span-1">
-            <label className="text-sm font-semibold block mb-1">Wait (min)</label>
-            <input type="number" className="ui-input w-full" value={time} onChange={e => setTime(e.target.value)} />
+            <label className="text-xs font-bold text-content-secondary uppercase tracking-wider block mb-1.5">Quoted Time (min)</label>
+            <div className="relative">
+              <Clock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-content-muted" />
+              <input type="number" min="5" step="5" className="ui-input w-full bg-surface-bg pl-9" value={time} onChange={e => setTime(e.target.value)} />
+            </div>
           </div>
           <div className="md:col-span-1">
             <button 
-              onClick={() => addMutation.mutate({ customerName: name, customerPhone: phone, guestCount: parseInt(count), quotedTime: parseInt(time) })}
-              className="ui-button ui-button-md bg-brand-primary text-white w-full h-[42px]"
+              onClick={() => {
+                if(!name || !phone) {
+                  toast.error("Please enter name and phone");
+                  return;
+                }
+                if (phone.length !== 10) {
+                  toast.error("Phone number must be exactly 10 digits");
+                  return;
+                }
+                addMutation.mutate({ customerName: name, customerPhone: phone, guestCount: parseInt(count), quotedTime: parseInt(time) });
+              }}
+              disabled={addMutation.isPending}
+              className="ui-button ui-button-md bg-brand-primary text-white w-full h-[42px] hover:bg-brand-secondary disabled:opacity-50 flex items-center justify-center font-bold"
             >
-              <Plus className="w-5 h-5 mr-1" /> Add Guest
+              <Plus className="w-5 h-5 mr-1" /> Add to List
             </button>
           </div>
         </div>
       </Card>
 
       <div className="grid gap-4">
-        {waitlist.filter(w => w.status === 'waiting').map(entry => {
+        {waitlist.filter(w => w.status === 'waiting').length === 0 ? (
+          <div className="text-center py-16 bg-surface-card border-2 border-dashed border-border-default rounded-xl">
+            <Clock className="w-12 h-12 text-content-muted mx-auto mb-4 opacity-40" />
+            <h3 className="text-lg font-bold text-content-secondary">Waitlist is Empty</h3>
+            <p className="text-sm text-content-muted mt-1">No guests are currently waiting for a table.</p>
+          </div>
+        ) : (
+          waitlist.filter(w => w.status === 'waiting').map(entry => {
           const elapsed = Math.floor((Date.now() - new Date(entry.createdAt).getTime()) / 60000);
+          const isOverdue = elapsed > entry.quotedTime;
+          
           return (
-            <Card key={entry.id} className="flex justify-between items-center border-l-[6px] border-l-status-warning">
-              <div className="flex gap-8">
-                <div>
-                  <h3 className="font-bold text-lg">{entry.customerName}</h3>
+            <Card key={entry.id} className={`flex flex-col md:flex-row justify-between items-center gap-4 transition-all hover:shadow-md border-l-[6px] ${isOverdue ? 'border-l-status-error bg-status-error/5' : 'border-l-status-warning'}`}>
+              <div className="flex flex-1 items-center gap-4 md:gap-8 w-full">
+                <div className="w-12 h-12 rounded-full bg-surface-bg flex items-center justify-center font-black text-xl text-brand-primary shrink-0 border border-border-default shadow-sm">
+                  {entry.customerName.charAt(0).toUpperCase()}
+                </div>
+                <div className="flex-1">
+                  <h3 className="font-bold text-lg text-content-primary">{entry.customerName}</h3>
                   <p className="text-sm text-content-secondary">{entry.customerPhone}</p>
                 </div>
-                <div className="flex flex-col justify-center text-sm font-semibold text-content-primary">
+                <div className="hidden md:block h-10 w-px bg-border-default mx-2"></div>
+                <div className="flex flex-col md:flex-row gap-2 md:gap-8 text-sm font-semibold text-content-primary shrink-0">
                   <div className="flex items-center gap-2"><Users className="w-4 h-4 text-content-muted" /> {entry.guestCount} Guests</div>
-                  <div className="flex items-center gap-2 text-status-warning"><Clock className="w-4 h-4" /> Wait: {elapsed} / {entry.quotedTime} min</div>
+                  <div className={`flex items-center gap-2 ${isOverdue ? 'text-status-error' : 'text-status-warning'}`}>
+                    <Clock className="w-4 h-4" /> 
+                    Wait: {elapsed}m / {entry.quotedTime}m
+                    {isOverdue && <AlertCircle className="w-4 h-4 animate-pulse ml-1" />}
+                  </div>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
-                <select id={`table-select-${entry.id}`} className="ui-input text-sm py-1.5 h-auto">
+              <div className="flex w-full md:w-auto items-center gap-2 bg-surface-bg p-2 rounded-xl border border-border-default">
+                <select id={`table-select-${entry.id}`} className="ui-input text-sm py-2 h-auto flex-1 min-w-[150px] bg-white">
                   <option value="">Select Table...</option>
                   {tables.map((t: any) => (
                     <option key={t.id} value={t.id}>{t.name} (Cap: {t.capacity})</option>
@@ -122,15 +159,18 @@ const WaitlistPage = () => {
                   onClick={() => {
                     const el = document.getElementById(`table-select-${entry.id}`) as HTMLSelectElement;
                     if (el && el.value) seatMutation.mutate({ waitlistId: entry.id, tableId: el.value, guestCount: entry.guestCount });
+                    else toast.error("Please select a table");
                   }}
-                  className="bg-status-success text-white px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 shadow-sm"
+                  disabled={seatMutation.isPending}
+                  className="bg-status-success hover:bg-status-success/90 text-white px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 shadow-sm whitespace-nowrap transition-colors"
                 >
-                  <PlayCircle className="w-4 h-4" /> Seat Guest
+                  <PlayCircle className="w-4 h-4" /> Seat
                 </button>
               </div>
             </Card>
           )
-        })}
+        })
+        )}
       </div>
     </div>
   );

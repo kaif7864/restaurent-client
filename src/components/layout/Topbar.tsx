@@ -86,11 +86,14 @@ const Topbar = () => {
 
         <div className="h-6 w-px bg-border-strong mx-2"></div>
 
-        {/* User Profile Area */}
         <div className="flex items-center space-x-3">
           <div className="flex flex-col items-end">
-            <span className="text-sm font-medium text-content-primary">{user?.name || 'User'}</span>
-            <span className="text-xs text-content-muted capitalize">{user?.role || 'Staff'}</span>
+            <span className="text-sm font-medium text-content-primary max-w-[150px] truncate">{user?.name || 'User'}</span>
+            <span className="text-xs text-content-muted capitalize max-w-[150px] truncate" title={user?.roles?.join(', ')}>
+              {user?.roles && user.roles.length > 2 
+                ? `${user.roles[0]}, +${user.roles.length - 1} more` 
+                : user?.roles?.join(', ') || 'Staff'}
+            </span>
           </div>
           
           <div className="w-10 h-10 rounded-full bg-brand-primary/10 border border-brand-primary/20 flex items-center justify-center">

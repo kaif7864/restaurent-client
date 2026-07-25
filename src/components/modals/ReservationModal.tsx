@@ -69,6 +69,10 @@ const ReservationModal: React.FC<ReservationModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (formData.customerPhone.length !== 10) {
+      toast.error('Phone number must be exactly 10 digits');
+      return;
+    }
     onSave({
       ...formData,
       date: new Date(formData.date).toISOString()
@@ -111,11 +115,12 @@ const ReservationModal: React.FC<ReservationModalProps> = ({
               <label className="text-sm font-semibold text-content-secondary">Phone Number *</label>
               <input
                 type="tel"
+                maxLength={10}
                 required
                 value={formData.customerPhone}
-                onChange={e => setFormData({...formData, customerPhone: e.target.value})}
+                onChange={e => setFormData({...formData, customerPhone: e.target.value.replace(/\D/g, '')})}
                 className="ui-input ui-input-md w-full"
-                placeholder="+1 234 567 890"
+                placeholder="9876543210"
               />
             </div>
 

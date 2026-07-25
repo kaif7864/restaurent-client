@@ -26,6 +26,11 @@ const RegisterPage = () => {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (formData.phone.length !== 10) {
+      setError('Phone number must be exactly 10 digits');
+      return;
+    }
+    
     setLoading(true);
     setError('');
 
@@ -124,8 +129,9 @@ const RegisterPage = () => {
               type="tel"
               name="phone"
               required
+              maxLength={10}
               value={formData.phone}
-              onChange={handleChange}
+              onChange={e => setFormData({ ...formData, phone: e.target.value.replace(/\D/g, '') })}
               className="w-full px-4 py-2.5 bg-surface-input border border-border-strong rounded-lg text-content-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary transition-all"
               placeholder="9876543210"
             />

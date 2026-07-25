@@ -13,6 +13,7 @@ interface TableModalProps {
   onUpdateStatus: (id: string, status: string) => void;
   onDeleteTable?: (id: string) => void;
   isManager?: boolean;
+  isOwner?: boolean;
 }
 
 const STATUS_OPTIONS = [
@@ -24,7 +25,7 @@ const STATUS_OPTIONS = [
   { value: 'cleaning', label: 'Cleaning', color: 'bg-status-info text-white' },
 ];
 
-const TableModal: React.FC<TableModalProps> = ({ isOpen, onClose, table, onUpdateStatus, onDeleteTable, isManager }) => {
+const TableModal: React.FC<TableModalProps> = ({ isOpen, onClose, table, onUpdateStatus, onDeleteTable, isManager, isOwner }) => {
   const navigate = useNavigate();
   const [isOpeningSession, setIsOpeningSession] = React.useState(false);
 
@@ -119,7 +120,7 @@ const TableModal: React.FC<TableModalProps> = ({ isOpen, onClose, table, onUpdat
             )}
           </div>
           
-          {isManager && onDeleteTable && (
+          {isOwner && onDeleteTable && (
             <div className="pt-4 mt-4 border-t border-border-default text-center">
               <button 
                 onClick={() => {

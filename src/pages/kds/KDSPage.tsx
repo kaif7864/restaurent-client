@@ -42,8 +42,8 @@ const KDSPage = () => {
   const fetchOrders = async () => {
     try {
       let typeParam = 'all';
-      if (user?.role === 'cook') typeParam = 'food';
-      else if (user?.role === 'bartender') typeParam = 'drink';
+      if (user?.roles?.includes('cook') || user?.roles?.includes('kitchen')) typeParam = 'food';
+      else if (user?.roles?.includes('bartender')) typeParam = 'drink';
 
       const res = await api.get(`/orders?type=${typeParam}`);
       setOrders(res.data.data);
@@ -81,7 +81,7 @@ const KDSPage = () => {
           if (!order) return;
           const relevantItems = order.items.filter(i => ['sent', 'preparing', 'ready'].includes(i.status));
           
-          if (user?.role === 'expo') {
+          if (user?.roles?.includes('expo')) {
             const isAllReady = relevantItems.length > 0 && relevantItems.every(i => i.status === 'ready');
             if (isAllReady) {
               updateOrderStatus(order.id, 'ready_to_serve');
@@ -99,7 +99,7 @@ const KDSPage = () => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeOrders, selectedIndex, selectedRecipeItem, user?.role]);
+  }, [activeOrders, selectedIndex, selectedRecipeItem, user?.roles]);
 
   const updateItemStatus = async (orderId: string, itemId: string, newStatus: string) => {
     setUpdating(itemId);
@@ -138,11 +138,16 @@ const KDSPage = () => {
   };
 
 
-  const isBar = user?.role === 'bartender';
-  const isExpo = user?.role === 'expo';
+  const isBar = user?.roles?.includes('bartender');
+  const isExpo = user?.roles?.includes('expo');
+  const isCook = user?.roles?.includes('cook') || user?.roles?.includes('kitchen');
   
-  const title = isBar ? 'Bar Display System' : isExpo ? 'Expediter Screen' : 'Kitchen Display System';
-  const Icon = isBar ? GlassWater : isExpo ? ClipboardCheck : ChefHat;
+  // If user has prep roles or managerial roles, they can prep items. 
+  // Being an expo shouldn't strictly block prep if they ALSO have a cook role.
+  const canPrepItems = isCook || isBar || user?.roles?.some(r => ['owner', 'manager'].includes(r));
+  
+  const title = isBar ? 'Bar Display System' : isExpo && !isCook ? 'Expediter Screen' : 'Kitchen Display System';
+  const Icon = isBar ? GlassWater : isExpo && !isCook ? ClipboardCheck : ChefHat;
 
   return (
     <div className="p-6 max-w-[1200px] mx-auto h-[calc(100vh-3.5rem)] flex flex-col bg-surface-bg">
@@ -296,7 +301,7 @@ const KDSPage = () => {
                             </div>
 
                             <div className="flex gap-2 mt-4 pt-4 border-t border-border-default">
-                              {item.status === 'sent' && !isExpo && (
+                              {item.status === 'sent' && canPrepItems && (
                                 <button 
                                   onClick={() => updateItemStatus(order.id, item.id, 'preparing')}
                                   disabled={updating === item.id}
@@ -305,7 +310,7 @@ const KDSPage = () => {
                                   <PlayCircle className="w-4 h-4" /> Start Prep
                                 </button>
                               )}
-                              {item.status === 'preparing' && !isExpo && (
+                              {item.status === 'preparing' && canPrepItems && (
                                 <button 
                                   onClick={() => updateItemStatus(order.id, item.id, 'ready')}
                                   disabled={updating === item.id}
@@ -314,7 +319,7 @@ const KDSPage = () => {
                                   <CheckCircle2 className="w-4 h-4" /> Mark Ready
                                 </button>
                               )}
-                              {item.status === 'ready' && !isExpo && (
+                              {item.status === 'ready' && canPrepItems && (
                                 <div className="flex-1 flex items-center justify-center gap-2 bg-status-success-bg text-status-success rounded-lg text-sm font-bold border border-status-success/20 py-2">
                                   <CheckCircle2 className="w-4 h-4" /> Ready for Expo
                                 </div>
