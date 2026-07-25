@@ -6,6 +6,7 @@ import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
 import ResetPasswordPage from './pages/auth/ResetPasswordPage';
 import { useAuthStore } from './stores/authStore';
 import { APP_CONFIG } from './config/app.config';
+import { Toaster } from 'react-hot-toast';
 
 import DashboardLayout from './components/layout/DashboardLayout';
 import KitchenLayout from './components/layout/KitchenLayout';
@@ -32,6 +33,8 @@ import KitchenInventoryPage from './pages/kds/KitchenInventoryPage';
 import KitchenNotesPage from './pages/kds/KitchenNotesPage';
 
 
+
+import CustomerApp from './pages/customer/CustomerApp';
 
 // ─── Route Guards ─────────────────────────────────────────────────────────────
 
@@ -85,6 +88,7 @@ function App() {
       <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true } as any}>
         <Routes>
           {/* ── Public Routes ── */}
+          <Route path="/q" element={<CustomerApp />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -159,6 +163,7 @@ function App() {
             <Route path="checkout" element={<CheckoutPage />} />
           </Route>
         </Routes>
+        <Toaster position={APP_CONFIG.toast.position} toastOptions={{ duration: APP_CONFIG.toast.duration }} />
       </Router>
     </ErrorBoundary>
   );

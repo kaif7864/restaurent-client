@@ -5,6 +5,7 @@ import { RestaurantTable } from '@/services/table.service';
 import { useNavigate } from 'react-router-dom';
 import api from '@/services/api';
 import toast from 'react-hot-toast';
+import { QRCodeCanvas } from 'qrcode.react';
 
 interface TableModalProps {
   isOpen: boolean;
@@ -51,8 +52,8 @@ const TableModal: React.FC<TableModalProps> = ({ isOpen, onClose, table, onUpdat
 
   return ReactDOM.createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-      <div className="bg-surface-card w-full max-w-sm rounded-2xl shadow-xl overflow-hidden border border-border-default animate-in fade-in zoom-in-95 duration-200">
-        <div className="flex items-center justify-between p-4 border-b border-border-default bg-surface-elevated">
+      <div className="bg-surface-card w-full max-w-sm rounded-2xl shadow-xl overflow-hidden border border-border-default animate-in fade-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
+        <div className="flex items-center justify-between p-4 border-b border-border-default bg-surface-elevated shrink-0">
           <h2 className="text-lg font-bold font-display text-content-primary">
             Table: {table.name}
           </h2>
@@ -64,8 +65,8 @@ const TableModal: React.FC<TableModalProps> = ({ isOpen, onClose, table, onUpdat
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
-          <div className="text-center pb-2">
+        <div className="p-5 space-y-4 overflow-y-auto custom-scrollbar">
+          <div className="text-center pb-2 shrink-0">
             <p className="text-sm text-content-secondary">Current Capacity: <span className="font-bold text-content-primary">{table.capacity}</span></p>
             <p className="text-sm text-content-secondary">Current Status: <span className="font-bold uppercase text-content-primary">{table.status}</span></p>
           </div>
@@ -120,19 +121,78 @@ const TableModal: React.FC<TableModalProps> = ({ isOpen, onClose, table, onUpdat
             )}
           </div>
           
-          {isOwner && onDeleteTable && (
-            <div className="pt-4 mt-4 border-t border-border-default text-center">
-              <button 
-                onClick={() => {
-                  onDeleteTable(table.id);
-                  onClose();
-                }}
-                className="text-sm text-status-error hover:underline font-medium"
-              >
-                Delete this Table
-              </button>
-            </div>
-          )}
+            {isOwner && onDeleteTable && (
+              <div className="pt-4 mt-4 border-t border-border-default text-center">
+                <button 
+                  onClick={() => {
+                    onDeleteTable(table.id);
+                    onClose();
+                  }}
+                  className="text-sm text-status-error hover:underline font-medium"
+                >
+                  Delete this Table
+                </button>
+              </div>
+            )}
+            
+            {isManager && (
+              <div className="pt-4 mt-4 border-t border-border-default">
+                <h3 className="text-sm font-semibold text-content-primary mb-3 flex items-center gap-2">
+                  Guest QR Code
+                </h3>
+                <div className="flex flex-col items-center gap-3 p-4 bg-white rounded-xl border border-border-default shadow-sm">
+                  <QRCodeCanvas 
+                    id={`qr-${table.id}`}
+                    value={`${window.location.origin}/q?t=${table.id}`} 
+                    size={130}
+                    level={"H"}
+                    includeMargin={true}
+                  />
+                  <div className="flex w-full gap-2 mt-2">
+                    <button 
+                      onClick={() => {
+                        const canvas = document.getElementById(`qr-${table.id}`) as HTMLCanvasElement;
+                        if(canvas) {
+                          const url = canvas.toDataURL("image/png");
+                          const link = document.createElement("a");
+                          link.download = `Table-${table.name}-QR.png`;
+                          link.href = url;
+                          link.click();
+                        }
+                      }}
+                      className="flex-1 py-2 bg-surface-elevated hover:bg-surface-bg border border-border-default text-content-primary rounded-lg text-sm font-semibold flex justify-center items-center gap-1 transition-colors"
+                    >
+                      Download
+                    </button>
+                    <button 
+                      onClick={() => {
+                        const canvas = document.getElementById(`qr-${table.id}`) as HTMLCanvasElement;
+                        if(canvas) {
+                          const win = window.open();
+                          if(win) {
+                            win.document.write(`
+                              <html>
+                                <head><title>Print QR Code</title></head>
+                                <body style="text-align:center; font-family: sans-serif; padding-top: 50px;">
+                                  <h1 style="font-size: 40px; margin-bottom: 20px;">Table ${table.name}</h1>
+                                  <img src="${canvas.toDataURL()}" style="width: 300px; height: 300px;"/>
+                                  <p style="font-size: 20px; color: #666; margin-top: 20px;">Scan to Order</p>
+                                </body>
+                              </html>
+                            `);
+                            win.document.close();
+                            win.setTimeout(() => { win.print(); win.close(); }, 500);
+                          }
+                        }
+                      }}
+                      className="flex-1 py-2 bg-brand-primary text-white hover:bg-brand-secondary rounded-lg text-sm font-semibold flex justify-center items-center gap-1 transition-colors"
+                    >
+                      Print QR
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
         </div>
       </div>
     </div>,

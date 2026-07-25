@@ -50,7 +50,7 @@ export const APP_CONFIG = {
   // ── TOAST ──
   toast: {
     duration: 4000,
-    position: 'top-right' as const,
+    position: 'top-center' as const,
   },
 } as const;
 

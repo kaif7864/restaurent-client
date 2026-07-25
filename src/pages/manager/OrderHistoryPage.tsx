@@ -122,7 +122,7 @@ const OrderHistoryPage = () => {
                   <tr key={order.id} className="border-b border-border-default hover:bg-surface-hover/50 transition-colors">
                     <td className="px-6 py-4">
                       <div className="font-mono text-sm font-bold text-content-primary">
-                        {order.orderNumber}
+                        #{order.orderNumber || order.id.slice(0, 8).toUpperCase()}
                       </div>
                       <div className="text-[11px] text-content-secondary mt-1">
                         {new Date(order.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })}
@@ -167,7 +167,7 @@ const OrderHistoryPage = () => {
       </div>
 
       {/* Order Details Modal */}
-      <Modal isOpen={!!selectedOrder} onClose={() => setSelectedOrder(null)} title={`Order ${selectedOrder?.orderNumber}`}>
+      <Modal isOpen={!!selectedOrder} onClose={() => setSelectedOrder(null)} title={`Order #${selectedOrder?.orderNumber || selectedOrder?.id?.slice(0, 8).toUpperCase()}`}>
         {selectedOrder && (
           <div className="space-y-6">
             <div className="grid grid-cols-2 gap-4 bg-surface-input p-4 rounded-xl border border-border-default">

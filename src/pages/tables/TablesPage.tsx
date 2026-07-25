@@ -74,7 +74,7 @@ const TablesPage = () => {
   });
 
   const handleAddTable = (name: string, capacity: number) => {
-    createTableMutation.mutate({ name, capacity, status: 'available' });
+    return createTableMutation.mutateAsync({ name, capacity, status: 'available' });
   };
 
   const handleStatusChange = (id: string, newStatus: string) => {

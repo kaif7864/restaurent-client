@@ -5,22 +5,28 @@ import { X } from 'lucide-react';
 interface AddTableModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onAdd: (name: string, capacity: number) => void;
+  onAdd: (name: string, capacity: number) => Promise<void>;
 }
 
 const AddTableModal: React.FC<AddTableModalProps> = ({ isOpen, onClose, onAdd }) => {
   const [name, setName] = useState('');
   const [capacity, setCapacity] = useState('4');
+  const [error, setError] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    onAdd(name.trim(), parseInt(capacity, 10) || 4);
-    setName('');
-    setCapacity('4');
-    onClose();
+    setError(null);
+    try {
+      await onAdd(name.trim(), parseInt(capacity, 10) || 4);
+      setName('');
+      setCapacity('4');
+      onClose();
+    } catch (err: any) {
+      setError(err?.response?.data?.message || err.message || 'Failed to add table');
+    }
   };
 
   return ReactDOM.createPortal(
@@ -39,6 +45,11 @@ const AddTableModal: React.FC<AddTableModalProps> = ({ isOpen, onClose, onAdd })
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          {error && (
+            <div className="p-3 text-sm text-status-error bg-status-error-bg border border-status-error/30 rounded-lg">
+              {error}
+            </div>
+          )}
           <div className="space-y-1.5">
             <label className="text-sm font-medium text-content-primary">Table Name / Number</label>
             <input

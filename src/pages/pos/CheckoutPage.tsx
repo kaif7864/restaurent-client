@@ -168,10 +168,10 @@ const CheckoutPage = () => {
                 <div key={i} className="h-20 bg-surface-input rounded-lg animate-pulse" />
               ))}
             </div>
-          ) : filteredSessions.length === 0 ? (
+          ) : filteredSessions.length === 0 && directOrders.length === 0 ? (
             <div className="text-center py-10">
               <CheckCircle className="w-12 h-12 text-status-success mx-auto mb-3 opacity-50" />
-              <p className="text-content-secondary">No active table sessions.</p>
+              <p className="text-content-secondary">No active orders or sessions.</p>
             </div>
           ) : (
             <>
@@ -208,7 +208,7 @@ const CheckoutPage = () => {
               )
             })}
             
-            {directOrders.filter((o: any) => o.orderNumber?.toLowerCase().includes(searchQuery.toLowerCase())).map((order: any) => {
+            {directOrders.filter((o: any) => o.orderNumber?.toLowerCase().includes(searchQuery.toLowerCase()) || o.table?.name?.toLowerCase().includes(searchQuery.toLowerCase())).map((order: any) => {
               return (
                 <button
                   key={order.id}
@@ -221,9 +221,11 @@ const CheckoutPage = () => {
                 >
                   <div className="flex justify-between items-start mb-2">
                     <div>
-                      <span className="font-bold text-content-primary">Order {order.orderNumber}</span>
+                      <span className="font-bold text-content-primary">
+                        {order.table ? `Table ${order.table.name}` : `Order ${order.orderNumber}`}
+                      </span>
                       <span className="ml-2 text-xs px-2 py-0.5 rounded-full bg-surface-elevated text-content-secondary border border-border-default uppercase">
-                        {order.orderType?.replace('_', ' ')}
+                        {order.source === 'customer_qr' ? 'QR ORDER' : order.orderType?.replace('_', ' ')}
                       </span>
                     </div>
                     <span className="text-sm font-semibold text-brand-primary">

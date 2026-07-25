@@ -87,6 +87,25 @@ const OrderStatusPage = () => {
     }
   };
 
+  const handleRejectOrder = async (order: Order) => {
+    const pendingItems = order.items.filter(i => i.status === 'pending_approval');
+    if (pendingItems.length === 0) return;
+    
+    if (!window.confirm('Are you sure you want to reject this order?')) return;
+
+    try {
+      await Promise.all(
+        pendingItems.map(item => 
+          api.patch(`/orders/items/${item.id}/status`, { status: 'voided' })
+        )
+      );
+      toast.success('Order Rejected');
+      fetchOrders();
+    } catch (err) {
+      toast.error('Failed to reject order');
+    }
+  };
+
   const handleMarkServed = async (orderId: string) => {
     try {
       await api.patch(`/orders/${orderId}/status`, { status: 'served' });
@@ -195,13 +214,22 @@ const OrderStatusPage = () => {
                   </div>
                   
                   {isManager ? (
-                    <button 
-                      onClick={() => handleApproveOrder(order)}
-                      className="shrink-0 bg-brand-primary text-white px-5 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 shadow-sm hover:bg-brand-secondary transition-colors"
-                    >
-                      <CheckCircle className="w-4 h-4" />
-                      Approve & Send
-                    </button>
+                    <div className="flex gap-2">
+                      <button 
+                        onClick={() => handleRejectOrder(order)}
+                        className="shrink-0 bg-surface-elevated text-status-error border border-border-default px-4 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 shadow-sm hover:bg-status-error/10 transition-colors"
+                      >
+                        <Ban className="w-4 h-4" />
+                        Reject
+                      </button>
+                      <button 
+                        onClick={() => handleApproveOrder(order)}
+                        className="shrink-0 bg-brand-primary text-white px-5 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 shadow-sm hover:bg-brand-secondary transition-colors"
+                      >
+                        <CheckCircle className="w-4 h-4" />
+                        Approve & Send
+                      </button>
+                    </div>
                   ) : (
                     <div className="shrink-0 bg-surface-elevated border border-status-warning/30 text-status-warning px-4 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 shadow-sm">
                       <Clock className="w-4 h-4 animate-pulse" />
