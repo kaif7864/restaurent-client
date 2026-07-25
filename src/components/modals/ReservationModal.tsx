@@ -3,6 +3,7 @@ import { X, Calendar as CalendarIcon, Clock, Users, FileText } from 'lucide-reac
 import { Reservation } from '@/services/reservation.service';
 import { useQuery } from '@tanstack/react-query';
 import { tableService } from '@/services/table.service';
+import toast from 'react-hot-toast';
 
 interface ReservationModalProps {
   isOpen: boolean;

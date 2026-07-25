@@ -4,6 +4,7 @@ import api from '@/services/api';
 import Modal from '@/components/ui/Modal';
 import { FileText, Printer, Download } from 'lucide-react';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { APP_CONFIG } from '@/config/app.config';
 
 interface ZReportModalProps {
   isOpen: boolean;

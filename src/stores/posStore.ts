@@ -45,6 +45,7 @@ export const usePOSStore = create<POSState>((set, get) => ({
   cart: [],
   orderType: 'dine_in',
   tableId: null,
+  taxRate: 5,
 
   setOrderType: (type) => set({ orderType: type }),
   
