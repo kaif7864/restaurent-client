@@ -20,7 +20,10 @@ import TablesPage from './pages/tables/TablesPage';
 import ReservationsPage from './pages/host/ReservationsPage';
 import WaitlistPage from './pages/host/WaitlistPage';
 import ComingSoonPage from './pages/ComingSoonPage';
-import StaffPage from './pages/manager/StaffPage';
+import AttendancePage from './pages/staff/AttendancePage';
+import SchedulePage from './pages/staff/SchedulePage';
+import FeedbackPage from './pages/manager/FeedbackPage';
+import StaffPage from './pages/staff/StaffPage';
 import SettingsPage from './pages/manager/SettingsPage';
 import DashboardHome from './pages/dashboard/DashboardHome';
 import AuditLogsPage from './pages/manager/AuditLogsPage';
@@ -139,9 +142,9 @@ function App() {
             <Route path="tax-report" element={<ComingSoonPage />} />
             <Route path="suppliers" element={<ComingSoonPage />} />
             <Route path="payroll" element={<ComingSoonPage />} />
-            <Route path="schedule" element={<ComingSoonPage />} />
-            <Route path="attendance" element={<ComingSoonPage />} />
-            <Route path="feedback" element={<ComingSoonPage />} />
+            <Route path="schedule" element={<SchedulePage />} />
+            <Route path="attendance" element={<AttendancePage />} />
+            <Route path="feedback" element={<FeedbackPage />} />
             <Route path="my-orders" element={<ComingSoonPage />} />
             <Route path="tips" element={<ComingSoonPage />} />
             <Route path="menu" element={<MenuPage />} />

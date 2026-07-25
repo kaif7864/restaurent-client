@@ -47,6 +47,9 @@ const DashboardHome = () => {
   const formatCurrency = (amount: number) => `${getCurrencySymbol()}${Number(amount).toFixed(2)}`;
   
   const [isZReportOpen, setIsZReportOpen] = useState(false);
+  const [period, setPeriod] = useState<'today' | 'week' | 'month'>('today');
+
+  const canViewFinancials = user?.roles?.some((r: string) => ['owner', 'manager'].includes(r));
   
   // Fetch Analytics Data
   const { data: metrics, isLoading: isMetricsLoading } = useQuery({
@@ -110,32 +113,50 @@ const DashboardHome = () => {
           </p>
         </div>
 
-        <div className="flex gap-4">
-          <div className="bg-surface-card px-4 py-2.5 rounded-xl border border-border-default shadow-sm flex items-center gap-3">
-            <div className="flex gap-1.5">
-              <div className="w-2.5 h-2.5 rounded-full bg-status-success animate-pulse" />
-            </div>
-            <span className="text-sm font-bold text-content-primary">System Online</span>
+          <div className="flex items-center gap-2 bg-surface-card p-1.5 rounded-xl border border-border-default shadow-sm">
+            <select
+              value={period}
+              onChange={(e: any) => setPeriod(e.target.value)}
+              className="bg-transparent text-sm font-bold text-content-primary px-2 py-1 outline-none cursor-pointer"
+            >
+              <option value="today">Today</option>
+              <option value="week">This Week</option>
+              <option value="month">This Month</option>
+            </select>
           </div>
-          
-          {user?.roles?.includes('owner') || user?.roles?.includes('manager') ? (
+
+          <button 
+            onClick={() => {
+              const csvContent = `Metric,Value\nToday's Sales,${metrics?.todaySales || 0}\nToday's Profit,${metrics?.todayProfit || 0}\nTotal Guests,${metrics?.todayGuests || 0}\nActive Orders,${metrics?.activeOrdersCount || 0}`;
+              const blob = new Blob([csvContent], { type: 'text/csv' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `dashboard_metrics_${new Date().toISOString().split('T')[0]}.csv`;
+              a.click();
+            }}
+            className="bg-surface-card hover:bg-surface-elevated text-content-primary border border-border-default px-3 py-2 rounded-xl text-sm font-bold shadow-sm transition-colors"
+          >
+            Export CSV
+          </button>
+
+          {canViewFinancials ? (
             <button 
               onClick={() => setIsZReportOpen(true)}
-              className="bg-brand-primary text-white px-4 py-2.5 rounded-xl font-bold shadow-sm hover:bg-brand-secondary transition-colors"
+              className="bg-brand-primary text-white px-4 py-2 rounded-xl text-sm font-bold shadow-sm hover:bg-brand-secondary transition-colors"
             >
               Generate Z-Report
             </button>
           ) : null}
-        </div>
       </div>
 
       {/* ── TOP METRICS ROW ── */}
-      <div className={`grid grid-cols-1 sm:grid-cols-2 ${user?.roles?.includes('owner') ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-6`}>
-        {user?.roles?.includes('owner') ? (
+      <div className={`grid grid-cols-1 sm:grid-cols-2 ${canViewFinancials ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-6`}>
+        {canViewFinancials ? (
           <PremiumMetricCard 
             title="Today's Sales" 
             value={formatCurrency(metrics?.todaySales || 0)} 
-            subtext="Total revenue generated today"
+            subtext="Total revenue generated"
             icon={DollarSign}
             color="bg-brand-primary"
             trend={Number(metrics?.salesGrowth) >= 0 ? 'up' : 'down'}
@@ -150,7 +171,7 @@ const DashboardHome = () => {
             color="bg-brand-primary"
           />
         )}
-        {user?.roles?.includes('owner') && (
+        {canViewFinancials && (
           <PremiumMetricCard 
             title="Today's Profit" 
             value={formatCurrency(metrics?.todayProfit || 0)} 
@@ -183,10 +204,10 @@ const DashboardHome = () => {
       </div>
 
       {/* ── MAIN CHARTS & LISTS ROW ── */}
-      <div className={`grid grid-cols-1 ${user?.roles?.includes('owner') ? 'lg:grid-cols-3' : 'lg:grid-cols-2'} gap-6`}>
+      <div className={`grid grid-cols-1 ${canViewFinancials ? 'lg:grid-cols-3' : 'lg:grid-cols-2'} gap-6`}>
         
-        {/* Revenue Chart - ONLY FOR OWNER */}
-        {user?.roles?.includes('owner') && (
+        {/* Revenue Chart - FOR OWNER & MANAGER */}
+        {canViewFinancials && (
         <Card className="lg:col-span-2 h-[420px] flex flex-col p-6 hover:shadow-lg transition-shadow border-border-default relative overflow-hidden group">
           <div className="absolute -bottom-32 -left-32 w-64 h-64 bg-brand-primary/5 rounded-full blur-3xl group-hover:bg-brand-primary/10 transition-all duration-700" />
           
@@ -230,7 +251,7 @@ const DashboardHome = () => {
         )}
 
         {/* Top Selling Items */}
-        <Card className={`col-span-1 h-[420px] flex flex-col p-6 hover:shadow-lg transition-shadow border-border-default relative overflow-hidden group ${!user?.roles?.includes('owner') ? 'lg:col-span-2' : ''}`}>
+        <Card className={`col-span-1 h-[420px] flex flex-col p-6 hover:shadow-lg transition-shadow border-border-default relative overflow-hidden group ${!canViewFinancials ? 'lg:col-span-2' : ''}`}>
           <div className="absolute -bottom-24 -right-24 w-48 h-48 bg-brand-secondary/5 rounded-full blur-3xl group-hover:bg-brand-secondary/10 transition-all duration-700" />
           
           <h3 className="text-lg font-black font-display text-content-primary flex items-center gap-2 mb-6 relative z-10">

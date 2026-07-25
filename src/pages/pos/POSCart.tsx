@@ -2,16 +2,19 @@ import React from 'react';
 import { usePOSStore } from '@/stores/posStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { Button } from '@/components/ui/Button';
-import { Minus, Plus, Trash2, Receipt, AlertCircle } from 'lucide-react';
+import { Receipt, AlertCircle } from 'lucide-react';
 import api from '@/services/api';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import TableSelectorModal from '@/components/modals/TableSelectorModal';
 import toast from 'react-hot-toast';
+import { POSCartItem } from './components/POSCartItem';
 
 const POSCart = () => {
   const { cart, getSubtotal, getTax, getTotal, updateQuantity, updateSeatNumber, updateCourse, clearCart, orderType, setOrderType } = usePOSStore();
   const [loading, setLoading] = React.useState(false);
+  const [orderNotes, setOrderNotes] = React.useState('');
+  const [discountPercent, setDiscountPercent] = React.useState<number>(0);
   const [isTableModalOpen, setIsTableModalOpen] = React.useState(false);
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -38,6 +41,8 @@ const POSCart = () => {
         sessionId,
         orderType,
         initialStatus: isManager ? 'sent' : 'pending_approval',
+        notes: orderNotes.trim() || undefined,
+        discount: discountPercent > 0 ? discountPercent : undefined,
         items: cart.map(c => ({
           itemId: c.menuItem.id,
           quantity: c.quantity,
@@ -97,109 +102,64 @@ const POSCart = () => {
             <p className="text-sm">Your cart is empty.</p>
             <p className="text-xs mt-1">Select items from the menu to start.</p>
           </div>
-        ) : 
-          cart.map(item => {
-            const itemBasePrice = Number(item.menuItem.price);
-            const modifiersPrice = item.selectedModifiers?.reduce((sum, mod) => sum + Number(mod.price), 0) || 0;
-            const itemTotalPrice = (itemBasePrice + modifiersPrice) * item.quantity;
-            
-            return (
-            <div key={item.id} className="flex flex-col p-3 bg-surface-card border border-border-default rounded-xl shadow-sm hover:border-brand-primary/50 transition-colors">
-              <div className="flex justify-between items-start gap-2">
-                <div className="flex flex-col flex-1">
-                  <span className="font-medium text-content-primary text-sm line-clamp-2 leading-tight">
-                    {item.menuItem.name}
-                  </span>
-                  {item.selectedModifiers && item.selectedModifiers.length > 0 && (
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      {item.selectedModifiers.map((mod, idx) => (
-                        <span key={idx} className="text-[10px] bg-surface-input text-content-secondary px-1.5 py-0.5 rounded border border-border-default">
-                          {mod.optionName} {mod.price > 0 && `(+₹${mod.price})`}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <span className="font-semibold text-content-primary text-sm whitespace-nowrap mt-0.5">
-                  {getCurrencySymbol()}{itemTotalPrice.toFixed(2)}
-                </span>
-              </div>
-              
-              <div className="flex items-center justify-between mt-3">
-                <div className="flex items-center bg-surface-input rounded-lg border border-border-strong overflow-hidden h-8">
-                  <button 
-                    onClick={() => updateQuantity(item.id, item.quantity - 1)} 
-                    className="w-8 h-full flex items-center justify-center hover:bg-surface-hover hover:text-brand-primary text-content-secondary transition-colors"
-                  >
-                    {item.quantity === 1 ? <Trash2 className="w-3.5 h-3.5 text-status-error" /> : <Minus className="w-3.5 h-3.5" />}
-                  </button>
-                  <span className="w-8 text-center text-sm font-medium text-content-primary border-x border-border-strong flex items-center justify-center bg-surface-card">
-                    {item.quantity}
-                  </span>
-                  <button 
-                    onClick={() => updateQuantity(item.id, item.quantity + 1)} 
-                    className="w-8 h-full flex items-center justify-center hover:bg-surface-hover hover:text-brand-primary text-content-secondary transition-colors"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-                
-                {/* Options row */}
-                <div className="flex items-center justify-between mt-2 gap-2">
-                  {/* Seat Selector */}
-                  {tableName && (
-                    <div className="flex items-center gap-1">
-                      <span className="text-[10px] uppercase font-bold text-content-muted">Seat:</span>
-                      <select
-                        value={item.seatNumber || ''}
-                        onChange={(e) => updateSeatNumber(item.id, Number(e.target.value))}
-                        className="text-[10px] font-medium bg-surface-input border border-border-strong rounded-md py-1 px-1 focus:outline-none focus:border-brand-primary h-6"
-                      >
-                        <option value="">Table</option>
-                        {[1, 2, 3, 4, 5, 6, 7, 8].map(num => (
-                          <option key={num} value={num}>{num}</option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-
-                  {/* Course Selector */}
-                  <div className="flex items-center gap-1">
-                    <span className="text-[10px] uppercase font-bold text-content-muted">Course:</span>
-                    <select
-                      value={item.course || 'main'}
-                      onChange={(e) => updateCourse(item.id, e.target.value as any)}
-                      className="text-[10px] font-medium bg-surface-input border border-border-strong rounded-md py-1 px-1 focus:outline-none focus:border-brand-primary h-6"
-                    >
-                      <option value="starter">Starter</option>
-                      <option value="main">Main</option>
-                      <option value="dessert">Dessert</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-            </div>
-            );
-          })
-        }
+        ) : (
+          cart.map(item => (
+            <POSCartItem 
+              key={item.id}
+              item={item}
+              tableName={tableName}
+              getCurrencySymbol={getCurrencySymbol}
+              updateQuantity={updateQuantity}
+              updateSeatNumber={updateSeatNumber}
+              updateCourse={updateCourse}
+            />
+          ))
+        )}
       </div>
 
       {/* Bottom Section: Totals & Checkout */}
       <div className="p-5 bg-surface-card border-t border-border-default space-y-3 z-10 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+        {/* Order Notes */}
+        <div className="pt-1">
+          <input
+            type="text"
+            placeholder="Add Kitchen Notes (e.g. VIP, Mild spicy)..."
+            value={orderNotes}
+            onChange={(e) => setOrderNotes(e.target.value)}
+            className="w-full px-3 py-1.5 text-xs bg-surface-input border border-border-default rounded-lg text-content-primary focus:outline-none focus:ring-1 focus:ring-brand-primary"
+          />
+        </div>
+
+        {/* Manager POS Discount */}
+        {isManager && cart.length > 0 && (
+          <div className="flex items-center justify-between text-xs font-semibold text-content-secondary">
+            <span>Discount (%)</span>
+            <input 
+              type="number"
+              min="0"
+              max="100"
+              value={discountPercent || ''}
+              onChange={(e) => setDiscountPercent(Math.min(100, Math.max(0, Number(e.target.value))))}
+              placeholder="0%"
+              className="w-16 px-2 py-1 text-right bg-surface-input border border-border-default rounded text-xs font-bold text-brand-primary"
+            />
+          </div>
+        )}
+
         <div className="flex justify-between text-sm text-content-secondary">
           <span>Subtotal</span>
-          <span>{getCurrencySymbol()}{getSubtotal().toFixed(2)}</span>
+          <span>{getCurrencySymbol()}{(getSubtotal() * (1 - discountPercent / 100)).toFixed(2)}</span>
         </div>
         <div className="flex justify-between text-sm text-content-secondary">
           <span>Tax ({(taxRate * 100).toFixed(1)}%)</span>
-          <span>{getCurrencySymbol()}{getTax().toFixed(2)}</span>
+          <span>{getCurrencySymbol()}{(getTax() * (1 - discountPercent / 100)).toFixed(2)}</span>
         </div>
         
         <div className="h-px bg-border-strong my-1"></div>
         
         <div className="flex justify-between items-center">
           <span className="text-sm font-semibold text-content-primary uppercase tracking-wider">Total</span>
-          <span className="text-xl font-bold text-brand-primary">{getCurrencySymbol()}{getTotal().toFixed(2)}</span>
+          <span className="text-xl font-bold text-brand-primary">{getCurrencySymbol()}{(getTotal() * (1 - discountPercent / 100)).toFixed(2)}</span>
         </div>
 
         {tableId && !isManager && (

@@ -30,15 +30,18 @@ const TablesPage = () => {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [tableToDelete, setTableToDelete] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [minCapacity, setMinCapacity] = useState<number>(0);
 
   const { data: allTables = [], isLoading, error } = useQuery({
     queryKey: ['tables'],
     queryFn: tableService.getTables,
   });
 
-  const tables = isBusserOnly
+  const filteredByBusser = isBusserOnly
     ? allTables.filter((t: RestaurantTable) => t.status === 'needs_cleaning' || t.status === 'cleaning')
     : allTables;
+
+  const tables = filteredByBusser.filter((t: RestaurantTable) => t.capacity >= minCapacity);
 
   const updateTableMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: Partial<RestaurantTable> }) => tableService.updateTable(id, data),
@@ -114,13 +117,29 @@ const TablesPage = () => {
         )}
       </div>
 
-      <div className="flex gap-4 p-4 bg-surface-card rounded-xl border border-border-default shadow-sm">
-        {Object.entries(STATUS_COLORS).map(([status, colorClass]) => (
-          <div key={status} className="flex items-center gap-2">
-            <div className={`w-4 h-4 rounded-full border ${colorClass}`} />
-            <span className="text-sm font-medium text-content-secondary capitalize">{status}</span>
-          </div>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-4 p-4 bg-surface-card rounded-xl border border-border-default shadow-sm">
+        <div className="flex flex-wrap gap-4 items-center">
+          {Object.entries(STATUS_COLORS).map(([status, colorClass]) => (
+            <div key={status} className="flex items-center gap-2">
+              <div className={`w-4 h-4 rounded-full border ${colorClass}`} />
+              <span className="text-sm font-medium text-content-secondary capitalize">{status.replace('_', ' ')}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-bold text-content-secondary">Capacity:</span>
+          <select 
+            value={minCapacity}
+            onChange={(e) => setMinCapacity(Number(e.target.value))}
+            className="bg-surface-elevated text-sm font-semibold text-content-primary border border-border-default rounded-lg px-3 py-1.5 outline-none cursor-pointer"
+          >
+            <option value={0}>All Tables</option>
+            <option value={2}>≥ 2 Guests</option>
+            <option value={4}>≥ 4 Guests</option>
+            <option value={6}>≥ 6 Guests</option>
+          </select>
+        </div>
       </div>
 
       {/* Floor Plan Grid */}

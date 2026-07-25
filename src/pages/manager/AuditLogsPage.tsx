@@ -4,6 +4,7 @@ import api from '@/services/api';
 import { Card } from '@/components/ui/Card';
 import { ShieldAlert, AlertTriangle, Info, CheckCircle } from 'lucide-react';
 import { APP_CONFIG } from '@/config/app.config';
+import { TableSkeleton } from '@/components/ui/Skeleton';
 
 const getIcon = (level: string) => {
   switch (level) {
@@ -50,7 +51,7 @@ const AuditLogsPage = () => {
                 </td>
                 <td className="p-4 text-content-primary">
                   <div className="flex items-center gap-2">
-                    {getIcon('warning')}
+                    {getIcon(log.level || 'info')}
                     <span className="font-semibold">{log.action.replace('_', ' ')}</span>
                   </div>
                   {log.details && <p className="text-xs text-content-muted mt-1 break-words max-w-md">{JSON.stringify(log.details)}</p>}
@@ -61,7 +62,7 @@ const AuditLogsPage = () => {
           </tbody>
         </table>
         
-        {isLoading && <div className="p-8 text-center text-content-muted">Loading logs...</div>}
+        {isLoading && <div className="p-8"><TableSkeleton /></div>}
         {logs.length === 0 && !isLoading && (
           <div className="p-8 text-center text-content-muted">No audit logs found.</div>
         )}

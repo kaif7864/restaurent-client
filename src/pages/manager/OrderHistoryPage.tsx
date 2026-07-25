@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import api from '@/services/api';
-import { ClipboardList, Search, Filter, ChefHat, Eye, CheckCircle, XCircle, Clock } from 'lucide-react';
+import { ClipboardList, Search, Filter, ChefHat, Eye, CheckCircle, XCircle, Clock, Download } from 'lucide-react';
 import { APP_CONFIG } from '@/config/app.config';
 import Modal from '@/components/ui/Modal';
 
@@ -13,6 +13,7 @@ const OrderHistoryPage = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
+  const [dateFilter, setDateFilter] = useState<string>('');
 
   const { data: orders = [], isLoading } = useQuery({
     queryKey: ['order-history'],
@@ -25,6 +26,7 @@ const OrderHistoryPage = () => {
   const filteredOrders = orders.filter((order: any) => {
     if (statusFilter !== 'all' && order.status !== statusFilter) return false;
     if (search && !(order.orderNumber.toLowerCase().includes(search.toLowerCase()) || order.id.includes(search))) return false;
+    if (dateFilter && !order.createdAt.startsWith(dateFilter)) return false;
     return true;
   });
 
@@ -56,6 +58,33 @@ const OrderHistoryPage = () => {
             Order History
           </h1>
           <p className="text-sm text-content-secondary mt-1">View full details of all historical orders</p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <input 
+            type="date"
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value)}
+            className="ui-input text-xs h-9 font-semibold"
+          />
+          <button
+            onClick={() => {
+              const rows = ['OrderNo,Type,Status,Total,CreatedAt'];
+              filteredOrders.forEach((o: any) => {
+                rows.push(`"${o.orderNumber}","${o.orderType}","${o.status}",${o.total},"${new Date(o.createdAt).toLocaleString()}"`);
+              });
+              const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `order_history_${new Date().toISOString().split('T')[0]}.csv`;
+              a.click();
+            }}
+            className="ui-button ui-button-md bg-surface-card border border-border-default text-content-primary hover:bg-surface-elevated font-bold text-xs"
+          >
+            <Download className="w-4 h-4 mr-1.5" />
+            Export CSV
+          </button>
         </div>
       </div>
 

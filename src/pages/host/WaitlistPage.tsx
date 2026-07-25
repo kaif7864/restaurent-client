@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/services/api';
-import { Users, Clock, AlertCircle, PlayCircle, Plus } from 'lucide-react';
+import { Users, Clock, AlertCircle, PlayCircle, Plus, Trash2 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import toast from 'react-hot-toast';
 
@@ -57,7 +57,13 @@ const WaitlistPage = () => {
       toast.success('Guest Seated');
     }
   });
-
+  const cancelMutation = useMutation({
+    mutationFn: async (id: string) => api.patch(`/waitlist/${id}/status`, { status: 'cancelled' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['waitlist'] });
+      toast.success('Party removed from waitlist');
+    }
+  });
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
@@ -165,6 +171,18 @@ const WaitlistPage = () => {
                   className="bg-status-success hover:bg-status-success/90 text-white px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 shadow-sm whitespace-nowrap transition-colors"
                 >
                   <PlayCircle className="w-4 h-4" /> Seat
+                </button>
+                <button 
+                  onClick={() => {
+                    if (window.confirm('Remove this customer from waitlist?')) {
+                      cancelMutation.mutate(entry.id);
+                    }
+                  }}
+                  disabled={cancelMutation.isPending}
+                  className="bg-status-error-bg text-status-error hover:bg-status-error hover:text-white p-2 rounded-lg text-sm font-bold transition-colors"
+                  title="Cancel / Remove"
+                >
+                  <Trash2 className="w-4 h-4" />
                 </button>
               </div>
             </Card>

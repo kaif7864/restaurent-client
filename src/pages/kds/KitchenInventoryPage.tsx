@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Package, AlertTriangle, Plus, Edit2 } from 'lucide-react';
+import { Package, AlertTriangle, Plus, Edit2, Trash2, Search } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/services/api';
@@ -14,6 +14,8 @@ const KitchenInventoryPage = () => {
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<any>(null);
+  const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
 
   const { data: inventory = [], isLoading } = useQuery({
     queryKey: ['inventory'],
@@ -33,6 +35,14 @@ const KitchenInventoryPage = () => {
       toast.success(editingItem?.id ? 'Stock updated' : 'Item added');
       setIsModalOpen(false);
       setEditingItem(null);
+    }
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => api.delete(`/inventory/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['inventory'] });
+      toast.success('Item deleted');
     }
   });
 
@@ -86,11 +96,45 @@ const KitchenInventoryPage = () => {
         </div>
       )}
 
+      {/* Search & Category Filter */}
+      <div className="flex flex-col sm:flex-row gap-4 justify-between items-center bg-surface-card p-3 rounded-xl border border-border-default shadow-sm">
+        <div className="relative w-full sm:w-72">
+          <Search className="w-4 h-4 text-content-muted absolute left-3 top-1/2 -translate-y-1/2" />
+          <input 
+            type="text" 
+            placeholder="Search inventory items..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="ui-input pl-9 h-9 text-sm w-full"
+          />
+        </div>
+        
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <span className="text-xs font-bold text-content-secondary uppercase">Category:</span>
+          <select 
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="bg-surface-elevated text-xs font-bold text-content-primary border border-border-default rounded-lg px-3 py-1.5 outline-none cursor-pointer"
+          >
+            <option value="all">All Categories</option>
+            {Array.from(new Set(inventory.map((i: any) => i.category))).map((cat: any) => (
+              <option key={cat} value={cat}>{cat}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
       {/* Inventory Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {isLoading && <div className="p-8 text-center text-content-muted col-span-full">Loading inventory...</div>}
         {inventory.length === 0 && !isLoading && <div className="p-8 text-center text-content-muted col-span-full">No items found. Add one above.</div>}
-        {inventory.map((item: any) => {
+        {inventory
+          .filter((item: any) => {
+            if (search && !item.name.toLowerCase().includes(search.toLowerCase())) return false;
+            if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
+            return true;
+          })
+          .map((item: any) => {
           const isLow = item.stock < item.minStock;
           const pct = Math.min((item.stock / item.minStock) * 100, 100);
           return (
@@ -123,12 +167,25 @@ const KitchenInventoryPage = () => {
                 </div>
               </div>
               {canEdit && (
-                <button 
-                  onClick={() => { setEditingItem(item); setIsModalOpen(true); }}
-                  className="w-full ui-button bg-surface-elevated text-content-secondary hover:text-brand-primary border border-border-default mt-2"
-                >
-                  <Edit2 className="w-4 h-4 mr-2" /> Update Stock
-                </button>
+                <div className="flex gap-2 mt-2">
+                  <button 
+                    onClick={() => { setEditingItem(item); setIsModalOpen(true); }}
+                    className="flex-1 ui-button bg-surface-elevated text-content-secondary hover:text-brand-primary border border-border-default"
+                  >
+                    <Edit2 className="w-4 h-4 mr-2" /> Update Stock
+                  </button>
+                  <button 
+                    onClick={() => {
+                      if (window.confirm('Are you sure you want to delete this item?')) {
+                        deleteMutation.mutate(item.id);
+                      }
+                    }}
+                    className="w-[42px] h-[42px] flex items-center justify-center shrink-0 rounded-lg bg-status-error-bg text-status-error border border-status-error/20 hover:bg-status-error hover:text-white transition-colors"
+                    title="Delete Item"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               )}
             </Card>
           );

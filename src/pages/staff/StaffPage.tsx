@@ -4,7 +4,7 @@ import api from '@/services/api';
 import { Card } from '@/components/ui/Card';
 import { Plus, Edit2, Trash2, Shield, Mail, Key, User, Lock, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
-import Modal from '@/components/ui/Modal';
+import StaffModal from '@/components/modals/StaffModal';
 import { useAuthStore } from '@/stores/authStore';
 
 interface User {
@@ -24,7 +24,6 @@ const StaffPage = () => {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<Partial<User> | null>(null);
-  const [password, setPassword] = useState('');
 
   const [activeTab, setActiveTab] = useState<'directory' | 'timelogs'>('directory');
 
@@ -46,33 +45,16 @@ const StaffPage = () => {
     enabled: activeTab === 'timelogs'
   });
 
-  const saveMutation = useMutation({
-    mutationFn: async (data: any) => {
-      if (editingUser?.id) return api.put(`/staff/${editingUser.id}`, data);
-      return api.post('/staff', data);
-    },
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => api.delete(`/staff/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['staff'] });
-      toast.success(editingUser?.id ? 'Staff updated' : 'Staff added');
-      setIsModalOpen(false);
-      setEditingUser(null);
-      setPassword('');
+      toast.success('Staff member deleted');
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.message || 'Failed to delete staff');
     }
   });
-
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingUser?.name || !editingUser?.email || !editingUser?.roles?.length) {
-      return toast.error('Fill required fields and select at least one role');
-    }
-    saveMutation.mutate({
-      name: editingUser.name,
-      email: editingUser.email,
-      roles: editingUser.roles,
-      isActive: editingUser.isActive ?? true,
-      ...(password ? { password } : {})
-    });
-  };
 
   return (
     <div className="space-y-6">
@@ -159,12 +141,26 @@ const StaffPage = () => {
                     </td>
                     {isOwner ? (
                       <td className="p-4 text-right">
-                        <button 
-                          onClick={() => { setEditingUser(user); setIsModalOpen(true); }}
-                          className="p-2 hover:bg-surface-elevated text-content-secondary hover:text-brand-primary rounded-lg transition-colors"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
+                        <div className="flex justify-end items-center gap-2">
+                          <button 
+                            onClick={() => { setEditingUser(user); setIsModalOpen(true); }}
+                            className="p-2 hover:bg-surface-elevated text-content-secondary hover:text-brand-primary rounded-lg transition-colors"
+                            title="Edit Staff"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                          <button 
+                            onClick={() => {
+                              if(window.confirm('Are you sure you want to delete this staff member?')) {
+                                deleteMutation.mutate(user.id);
+                              }
+                            }}
+                            className="p-2 hover:bg-status-error-bg text-content-secondary hover:text-status-error rounded-lg transition-colors"
+                            title="Delete Staff"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     ) : (
                       <td className="p-4"></td>
@@ -247,77 +243,11 @@ const StaffPage = () => {
         )}
       </Card>
 
-      <Modal isOpen={isModalOpen} onClose={() => { setIsModalOpen(false); setEditingUser(null); setPassword(''); }} title={editingUser?.id ? "Edit Staff" : "Add Staff"}>
-        <form onSubmit={handleSave} className="space-y-4">
-          <div className="space-y-1.5">
-            <label className="text-sm font-semibold text-content-primary">Full Name</label>
-            <div className="relative">
-              <User className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-content-muted" />
-              <input type="text" className="ui-input ui-input-md w-full pl-10" placeholder="e.g. John Doe" value={editingUser?.name || ''} onChange={e => setEditingUser(prev => ({ ...prev, name: e.target.value }))} required />
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-sm font-semibold text-content-primary">Email Address</label>
-            <div className="relative">
-              <Mail className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-content-muted" />
-              <input type="email" className="ui-input ui-input-md w-full pl-10" placeholder="e.g. john@savory.app" value={editingUser?.email || ''} onChange={e => setEditingUser(prev => ({ ...prev, email: e.target.value }))} required />
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-sm font-semibold text-content-primary flex justify-between items-center">
-              Password {editingUser?.id && <span className="text-xs text-content-muted font-normal">(Leave blank to keep current)</span>}
-            </label>
-            <div className="relative">
-              <Lock className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-content-muted" />
-              <input type="password" className="ui-input ui-input-md w-full pl-10" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} required={!editingUser?.id} />
-            </div>
-          </div>
-          <div>
-            <label className="text-sm font-semibold mb-3 block text-content-primary">Roles</label>
-            <div className="flex flex-wrap gap-2">
-              {ROLES.map(r => {
-                const isSelected = editingUser?.roles?.includes(r) || false;
-                return (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => {
-                      const current = editingUser?.roles || [];
-                      const next = isSelected 
-                        ? current.filter(cr => cr !== r)
-                        : [...current, r];
-                      setEditingUser(prev => ({ ...prev, roles: next }));
-                    }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all border ${
-                      isSelected 
-                        ? 'bg-brand-primary/10 border-brand-primary text-brand-primary shadow-sm' 
-                        : 'bg-surface-bg border-border-default text-content-secondary hover:border-brand-primary/40 hover:text-content-primary'
-                    }`}
-                  >
-                    {r.replace('_', ' ').toUpperCase()}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <div className="pt-4 mt-2 border-t border-border-default flex items-center justify-between">
-            <div>
-              <p className="text-sm font-semibold text-content-primary">Active Account</p>
-              <p className="text-xs text-content-muted">Allow this user to log in</p>
-            </div>
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input 
-                type="checkbox" 
-                className="sr-only peer" 
-                checked={editingUser?.isActive ?? true} 
-                onChange={e => setEditingUser(prev => ({ ...prev, isActive: e.target.checked }))} 
-              />
-              <div className="w-11 h-6 bg-surface-input rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-status-success"></div>
-            </label>
-          </div>
-          <button type="submit" className="ui-button ui-button-md bg-brand-primary text-white w-full">Save Staff</button>
-        </form>
-      </Modal>
+      <StaffModal 
+        isOpen={isModalOpen} 
+        onClose={() => { setIsModalOpen(false); setEditingUser(null); }} 
+        editingUser={editingUser} 
+      />
     </div>
   );
 };

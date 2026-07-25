@@ -3,7 +3,7 @@ import { menuService, MenuCategory, MenuItem } from '@/services/menu.service';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Skeleton, MenuManagementItemSkeleton } from '@/components/ui/Skeleton';
-import { Plus, Edit2, Trash2, Search, Eye, EyeOff, ChevronUp, ChevronDown } from 'lucide-react';
+import { Plus, Edit2, Trash2, Search, Eye, EyeOff, ChevronUp, ChevronDown, Copy, Download } from 'lucide-react';
 import MenuCategoryModal from '@/components/modals/MenuCategoryModal';
 import MenuItemModal from '@/components/modals/MenuItemModal';
 import { DietaryTag } from '@/components/ui/DietaryTag';
@@ -129,6 +129,29 @@ const MenuPage = () => {
               className="ui-input ui-input-md pl-9 w-full"
             />
           </div>
+          <Button 
+            onClick={() => {
+              const csvRows = ['Category,Name,Price,Available,Type,Description'];
+              categories.forEach(c => {
+                const catItems = items.filter(i => i.categoryId === c.id);
+                catItems.forEach(i => {
+                  csvRows.push(`"${c.name}","${i.name}",${i.price},${i.isAvailable},"${i.metadata?.type || ''}","${i.description || ''}"`);
+                });
+              });
+              const blob = new Blob([csvRows.join('\n')], { type: 'text/csv' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `menu_items_${new Date().toISOString().split('T')[0]}.csv`;
+              a.click();
+            }}
+            variant="secondary" 
+            className="whitespace-nowrap"
+            title="Export Menu as CSV"
+          >
+            <Download className="w-4 h-4 mr-2" />
+            Export
+          </Button>
           <Button onClick={() => {
             setEditingCategory(null);
             setIsCategoryModalOpen(true);
@@ -258,12 +281,27 @@ const MenuPage = () => {
                             >
                               {item.isAvailable ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
                             </button>
+                             <button
+                              onClick={() => {
+                                setEditingItem({
+                                  ...item,
+                                  id: '',
+                                  name: `${item.name} (Copy)`
+                                });
+                                setIsItemModalOpen(true);
+                              }}
+                              className="text-content-secondary hover:text-brand-primary transition-colors p-1.5 hover:bg-brand-primary/10 rounded-lg"
+                              title="Duplicate Item"
+                            >
+                              <Copy className="w-4 h-4" />
+                            </button>
                             <button
                               onClick={() => {
                                 setEditingItem(item);
                                 setIsItemModalOpen(true);
                               }}
                               className="text-content-secondary hover:text-brand-primary transition-colors p-1.5 hover:bg-brand-primary/10 rounded-lg"
+                              title="Edit Item"
                             >
                               <Edit2 className="w-4 h-4" />
                             </button>
