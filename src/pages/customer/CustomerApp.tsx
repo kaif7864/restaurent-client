@@ -27,7 +27,7 @@ const CustomerApp = () => {
   const [searchParams] = useSearchParams();
   const tableId = searchParams.get('t');
   
-  const { session, saveSession } = useCustomerSession();
+  const { session, saveSession, clearSession } = useCustomerSession();
 
   if (!tableId) {
     return (
@@ -51,7 +51,7 @@ const CustomerApp = () => {
   }
 
   // If session exists, show Menu
-  return <CustomerMenu tableId={tableId} customerSession={session} />;
+  return <CustomerMenu tableId={tableId} customerSession={session} onLogout={clearSession} />;
 };
 
 export default CustomerApp;

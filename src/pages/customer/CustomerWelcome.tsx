@@ -15,7 +15,7 @@ const CustomerWelcome: React.FC<CustomerWelcomeProps> = ({ tableId, onVerified }
   const [otp, setOtp] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSendOtp = (e: React.FormEvent) => {
+  const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || phone.length < 10) {
       toast.error('Please enter a valid name and phone number');
@@ -23,18 +23,23 @@ const CustomerWelcome: React.FC<CustomerWelcomeProps> = ({ tableId, onVerified }
     }
     
     setIsLoading(true);
-    // Simulate API call to send OTP
-    setTimeout(() => {
+    try {
+      const res = await axios.post('/api/v1/customer/send-otp', { phone });
+      if (res.data.success) {
+        setStep('otp');
+        toast.success('OTP sent to your phone number');
+      }
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to send OTP');
+    } finally {
       setIsLoading(false);
-      setStep('otp');
-      toast.success('OTP sent to your phone (Use 123456 for demo)');
-    }, 1000);
+    }
   };
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (otp !== '123456') { 
-      toast.error('Invalid OTP. Please use 123456.');
+    if (otp.length !== 6) { 
+      toast.error('Please enter a valid 6-digit OTP.');
       return;
     }
 
@@ -165,7 +170,7 @@ const CustomerWelcome: React.FC<CustomerWelcomeProps> = ({ tableId, onVerified }
                   required
                   value={otp}
                   onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                  placeholder="123456"
+                  placeholder="000000"
                   maxLength={6}
                   className="w-full text-center tracking-[0.5em] font-mono text-2xl px-4 py-4 bg-surface-input border border-border-default rounded-xl text-content-primary focus:outline-none focus:border-brand-primary transition-colors"
                 />

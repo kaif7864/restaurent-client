@@ -10,10 +10,10 @@ import { jsPDF } from 'jspdf';
 interface CustomerMenuProps {
   tableId: string;
   customerSession: { name: string; phone: string; token: string };
+  onLogout: () => void;
 }
 
-const CustomerMenu: React.FC<CustomerMenuProps> = ({ tableId, customerSession }) => {
-  const { clearSession } = useCustomerSession();
+const CustomerMenu: React.FC<CustomerMenuProps> = ({ tableId, customerSession, onLogout }) => {
   const [categories, setCategories] = useState<any[]>([]);
   const [menuItems, setMenuItems] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -25,7 +25,9 @@ const CustomerMenu: React.FC<CustomerMenuProps> = ({ tableId, customerSession })
   const [cart, setCart] = useState<Record<string, number>>({});
   const [view, setView] = useState<'menu' | 'cart' | 'status' | 'receipt' | 'rejected' | 'expired'>('menu');
   const [activeOrder, setActiveOrder] = useState<any>(null);
-  const ignoredVoidedOrdersRef = useRef<string[]>([]);
+  const ignoredVoidedOrdersRef = useRef<string[]>(
+    JSON.parse(localStorage.getItem('savory_ignored_voids') || '[]')
+  );
   const [receiptOrder, setReceiptOrder] = useState<any>(null);
   
   const [waiterCooldown, setWaiterCooldown] = useState(0);
@@ -78,7 +80,7 @@ const CustomerMenu: React.FC<CustomerMenuProps> = ({ tableId, customerSession })
       }
     };
     checkPaymentReturn();
-  }, [clearSession]);
+  }, [tableId]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -106,7 +108,7 @@ const CustomerMenu: React.FC<CustomerMenuProps> = ({ tableId, customerSession })
       }
 
       try {
-        const res = await axios.get(`/api/v1/customer/orders/${tableId}`);
+        const res = await axios.get(`/api/v1/customer/orders/${tableId}?phone=${encodeURIComponent(customerSession.phone)}`);
         if (res.data.success && res.data.data.length > 0) {
           const latestOrder = res.data.data[0];
           
@@ -669,12 +671,20 @@ const CustomerMenu: React.FC<CustomerMenuProps> = ({ tableId, customerSession })
           <button 
             onClick={() => {
               ignoredVoidedOrdersRef.current.push(activeOrder.id);
+              localStorage.setItem('savory_ignored_voids', JSON.stringify(ignoredVoidedOrdersRef.current));
               setActiveOrder(null);
               setView('menu');
             }}
             className="w-full py-3.5 bg-brand-primary text-white rounded-xl font-bold shadow-sm hover:bg-brand-secondary transition-colors"
           >
             Start Fresh (New Order)
+          </button>
+
+          <button 
+            onClick={() => onLogout()}
+            className="w-full mt-3 py-3.5 bg-surface-elevated border border-border-default text-content-primary rounded-xl font-bold shadow-sm hover:bg-surface-input transition-colors"
+          >
+            Leave Table (Logout)
           </button>
         </div>
       </div>
@@ -695,7 +705,7 @@ const CustomerMenu: React.FC<CustomerMenuProps> = ({ tableId, customerSession })
           </p>
           
           <button 
-            onClick={() => clearSession()}
+            onClick={() => onLogout()}
             className="w-full py-3.5 bg-brand-primary text-white rounded-xl font-bold shadow-sm hover:bg-brand-secondary transition-colors"
           >
             Scan Again (Start Fresh)
@@ -708,33 +718,35 @@ const CustomerMenu: React.FC<CustomerMenuProps> = ({ tableId, customerSession })
   // ─── MENU VIEW (DEFAULT) ─────────────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-surface-bg flex flex-col max-w-md mx-auto shadow-2xl relative pb-24">
-      {/* Header */}
-      <div className="bg-brand-primary text-white p-4 sticky top-0 z-10 shadow-md">
-        <div className="flex justify-between items-center mb-3">
-          <div>
-            <h1 className="text-xl font-display font-bold">Savory</h1>
-            <p className="text-xs text-white/80 font-medium tracking-wider uppercase">Table {tableId.slice(0,4)} • {customerSession.name}</p>
+      {/* Sticky Header Wrapper */}
+      <div className="sticky top-0 z-20 flex flex-col">
+        {/* Header */}
+        <div className="bg-brand-primary text-white p-4 shadow-md z-10 relative">
+          <div className="flex justify-between items-center mb-3">
+            <div>
+              <h1 className="text-xl font-display font-bold">Savory</h1>
+              <p className="text-xs text-white/80 font-medium tracking-wider uppercase">Table {tableId.slice(0,4)} • {customerSession.name}</p>
+            </div>
+            <button onClick={onLogout} className="p-2 bg-white/20 rounded-full hover:bg-white/30 transition-colors">
+              <LogOut className="w-4 h-4" />
+            </button>
           </div>
-          <button onClick={clearSession} className="p-2 bg-white/20 rounded-full hover:bg-white/30 transition-colors">
-            <LogOut className="w-4 h-4" />
-          </button>
+          
+          <div className="relative">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-white/60" />
+            <input 
+              type="text" 
+              placeholder="Search delicious food..." 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-white/20 border border-white/30 rounded-xl py-2 pl-9 pr-4 text-sm text-white placeholder:text-white/60 focus:outline-none focus:bg-white/30 transition-colors"
+            />
+          </div>
         </div>
-        
-        <div className="relative">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-white/60" />
-          <input 
-            type="text" 
-            placeholder="Search delicious food..." 
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-white/20 border border-white/30 rounded-xl py-2 pl-9 pr-4 text-sm text-white placeholder:text-white/60 focus:outline-none focus:bg-white/30 transition-colors"
-          />
-        </div>
-      </div>
 
-      {/* Categories */}
-      <div className="bg-white border-b border-border-default sticky top-[108px] z-10">
-        <div className="flex overflow-x-auto p-3 gap-2 custom-scrollbar hide-scrollbar">
+        {/* Categories */}
+        <div className="bg-white border-b border-border-default shadow-sm z-0 relative">
+          <div className="flex overflow-x-auto p-3 gap-2 custom-scrollbar hide-scrollbar">
           {['All', ...Array.from(new Set(categories.map(c => c.name)))].map(cat => (
             <button 
               key={cat}
@@ -749,6 +761,7 @@ const CustomerMenu: React.FC<CustomerMenuProps> = ({ tableId, customerSession })
             </button>
           ))}
         </div>
+      </div>
       </div>
 
       {/* Filters */}
