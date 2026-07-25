@@ -19,12 +19,12 @@ const POSCart = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuthStore();
-  
+
   const tableId = searchParams.get('tableId');
   const tableName = searchParams.get('tableName');
   const sessionId = searchParams.get('sessionId');
   const isManager = user?.roles?.includes('owner') || user?.roles?.includes('manager');
-  
+
   const getCurrencySymbol = useSettingsStore(state => state.getCurrencySymbol);
   const taxRate = useSettingsStore(state => state.settings?.taxRate ?? 5) / 100;
 
@@ -79,14 +79,13 @@ const POSCart = () => {
         </div>
         <div className="flex gap-2 mt-3">
           {(['dine_in', 'takeout', 'delivery'] as const).map(type => (
-            <button 
+            <button
               key={type}
               onClick={() => setOrderType(type)}
-              className={`flex-1 py-1.5 text-xs font-medium rounded-md capitalize transition-all ${
-                orderType === type 
-                ? 'bg-brand-primary text-white shadow-sm shadow-brand-primary/20' 
-                : 'bg-surface-input text-content-secondary hover:bg-surface-hover hover:text-content-primary'
-              }`}
+              className={`flex-1 py-1.5 text-xs font-medium rounded-md capitalize transition-all ${orderType === type
+                  ? 'bg-brand-primary text-white shadow-sm shadow-brand-primary/20'
+                  : 'bg-surface-input text-content-secondary hover:bg-surface-hover hover:text-content-primary'
+                }`}
             >
               {type.replace('_', ' ')}
             </button>
@@ -104,7 +103,7 @@ const POSCart = () => {
           </div>
         ) : (
           cart.map(item => (
-            <POSCartItem 
+            <POSCartItem
               key={item.id}
               item={item}
               tableName={tableName}
@@ -134,7 +133,7 @@ const POSCart = () => {
         {isManager && cart.length > 0 && (
           <div className="flex items-center justify-between text-xs font-semibold text-content-secondary">
             <span>Discount (%)</span>
-            <input 
+            <input
               type="number"
               min="0"
               max="100"
@@ -154,9 +153,9 @@ const POSCart = () => {
           <span>Tax ({(taxRate * 100).toFixed(1)}%)</span>
           <span>{getCurrencySymbol()}{(getTax() * (1 - discountPercent / 100)).toFixed(2)}</span>
         </div>
-        
+
         <div className="h-px bg-border-strong my-1"></div>
-        
+
         <div className="flex justify-between items-center">
           <span className="text-sm font-semibold text-content-primary uppercase tracking-wider">Total</span>
           <span className="text-xl font-bold text-brand-primary">{getCurrencySymbol()}{(getTotal() * (1 - discountPercent / 100)).toFixed(2)}</span>
@@ -169,7 +168,7 @@ const POSCart = () => {
           </div>
         )}
 
-        <Button 
+        <Button
           className="w-full mt-4 h-12 text-base font-semibold shadow-brand-primary/30"
           disabled={cart.length === 0}
           isLoading={loading}
@@ -179,9 +178,9 @@ const POSCart = () => {
         </Button>
       </div>
 
-      <TableSelectorModal 
-        isOpen={isTableModalOpen} 
-        onClose={() => setIsTableModalOpen(false)} 
+      <TableSelectorModal
+        isOpen={isTableModalOpen}
+        onClose={() => setIsTableModalOpen(false)}
         onSelect={(id, name) => {
           setIsTableModalOpen(false);
           // Update URL to preserve selection
@@ -189,7 +188,7 @@ const POSCart = () => {
           params.set('tableId', id);
           params.set('tableName', name);
           navigate(`/pos?${params.toString()}`);
-        }} 
+        }}
       />
     </div>
   );
