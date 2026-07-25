@@ -514,6 +514,10 @@ const CustomerMenu: React.FC<CustomerMenuProps> = ({ tableId, customerSession, o
       }
     };
 
+    function clearSession(): void {
+      throw new Error('Function not implemented.');
+    }
+
     return (
       <div className="min-h-screen bg-black/60 flex items-center justify-center p-4">
         <div className="bg-surface-bg w-full max-w-md rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
