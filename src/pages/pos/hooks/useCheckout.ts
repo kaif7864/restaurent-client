@@ -79,6 +79,17 @@ export const useCheckout = () => {
     }
   });
 
+  const cancelSession = useMutation({
+    mutationFn: async (sessionId: string) => {
+      return api.delete(`/sessions/${sessionId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['activeSessions'] });
+      queryClient.invalidateQueries({ queryKey: ['activeOrders'] });
+      setSelectedSessionId(null);
+    }
+  });
+
   const directOrders = allActiveOrders.filter((o: any) => !o.sessionId);
   const selectedSession = activeSessions.find((s: any) => s.id === selectedSessionId);
   const selectedDirectOrder = directOrders.find((o: any) => o.id === selectedSessionId);
@@ -160,6 +171,7 @@ export const useCheckout = () => {
     payDirectOrder,
     generateBill,
     processPayment,
+    cancelSession,
     directOrders,
     selectedSession,
     selectedDirectOrder,

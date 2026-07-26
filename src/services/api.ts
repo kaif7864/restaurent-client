@@ -1,8 +1,17 @@
 import axios from 'axios';
 import { useAuthStore } from '../stores/authStore';
 
+const getBaseUrl = () => {
+  if (import.meta.env.VITE_API_URL) {
+    return import.meta.env.VITE_API_URL;
+  }
+  return import.meta.env.DEV 
+    ? 'http://localhost:4000/api/v1' 
+    : 'https://restaurent-server-qpp3.onrender.com/api/v1';
+};
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api/v1',
+  baseURL: getBaseUrl(),
   headers: {
     'Content-Type': 'application/json',
   },

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { UtensilsCrossed, Smartphone, User, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
-import axios from 'axios';
+import api from '@/services/api';
 
 interface CustomerWelcomeProps {
   tableId: string;
@@ -24,7 +24,7 @@ const CustomerWelcome: React.FC<CustomerWelcomeProps> = ({ tableId, onVerified }
     
     setIsLoading(true);
     try {
-      const res = await axios.post('/api/v1/customer/send-otp', { phone });
+      const res = await api.post('/customer/send-otp', { phone });
       if (res.data.success) {
         setStep('otp');
         toast.success('OTP sent to your phone number');
@@ -45,7 +45,7 @@ const CustomerWelcome: React.FC<CustomerWelcomeProps> = ({ tableId, onVerified }
 
     setIsLoading(true);
     try {
-      const res = await axios.post('/api/v1/customer/verify-otp', {
+      const res = await api.post('/customer/verify-otp', {
         tableId,
         phone,
         name,

@@ -22,6 +22,7 @@ const ReservationsPage = () => {
   const [editingReservation, setEditingReservation] = useState<Reservation | null>(null);
   const [search, setSearch] = useState('');
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
 
   const { data: reservations = [], isLoading } = useQuery({
     queryKey: ['reservations'],
@@ -104,13 +105,34 @@ const ReservationsPage = () => {
           <p className="text-content-secondary text-sm mt-1 font-medium">Manage upcoming table bookings and guest lists.</p>
         </div>
         
-        <button 
-          onClick={() => { setEditingReservation(null); setIsModalOpen(true); }}
-          className="ui-button ui-button-md bg-brand-primary text-white hover:bg-brand-secondary shadow-sm whitespace-nowrap"
-        >
-          <Plus className="w-5 h-5 mr-2" />
-          New Reservation
-        </button>
+        <div className="flex gap-3">
+          <div className="flex bg-surface-card p-1 rounded-xl border border-border-default shadow-sm">
+            <button
+              onClick={() => setViewMode('list')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                viewMode === 'list' ? 'bg-brand-primary text-white shadow-sm' : 'text-content-secondary hover:text-content-primary'
+              }`}
+            >
+              List View
+            </button>
+            <button
+              onClick={() => setViewMode('calendar')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                viewMode === 'calendar' ? 'bg-brand-primary text-white shadow-sm' : 'text-content-secondary hover:text-content-primary'
+              }`}
+            >
+              Calendar View
+            </button>
+          </div>
+
+          <button 
+            onClick={() => { setEditingReservation(null); setIsModalOpen(true); }}
+            className="ui-button ui-button-md bg-brand-primary text-white hover:bg-brand-secondary shadow-sm whitespace-nowrap"
+          >
+            <Plus className="w-5 h-5 mr-2" />
+            New Reservation
+          </button>
+        </div>
       </div>
 
       <div className="bg-surface-card border border-border-default rounded-xl p-4 flex flex-col sm:flex-row gap-4 shadow-sm">
@@ -134,7 +156,48 @@ const ReservationsPage = () => {
         </div>
       </div>
 
-      {isLoading ? (
+      {viewMode === 'calendar' ? (
+        <Card className="p-4">
+          <h2 className="text-base font-bold text-content-primary mb-4 flex items-center gap-2">
+            <Calendar className="w-5 h-5 text-brand-primary" /> Month Calendar
+          </h2>
+          <div className="grid grid-cols-7 gap-2 text-center text-xs font-bold text-content-muted uppercase mb-2">
+            <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+          </div>
+          <div className="grid grid-cols-7 gap-2">
+            {Array.from({ length: 31 }).map((_, i) => {
+              const dayNum = i + 1;
+              const dateStr = `2026-07-${dayNum < 10 ? '0' + dayNum : dayNum}`;
+              const countForDay = reservations.filter((r: any) => r.date.startsWith(dateStr)).length;
+              const isSelected = selectedDate === dateStr;
+
+              return (
+                <button
+                  key={dayNum}
+                  onClick={() => {
+                    setSelectedDate(dateStr);
+                    setViewMode('list');
+                  }}
+                  className={`p-3 rounded-xl border flex flex-col items-center justify-between h-20 transition-all ${
+                    isSelected 
+                      ? 'border-brand-primary bg-brand-primary/10 shadow-sm' 
+                      : 'border-border-default bg-surface-bg hover:border-brand-primary/50'
+                  }`}
+                >
+                  <span className="font-bold text-sm text-content-primary">{dayNum}</span>
+                  {countForDay > 0 ? (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-primary text-white">
+                      {countForDay} Bookings
+                    </span>
+                  ) : (
+                    <span className="text-[10px] text-content-muted">Free</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+      ) : isLoading ? (
         <div className="space-y-4">
           {[1, 2, 3].map(i => (
             <div key={i} className="animate-pulse bg-surface-card h-24 rounded-xl border border-border-default" />

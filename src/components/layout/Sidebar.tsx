@@ -23,6 +23,7 @@ type NavItem = { name: string; path: string; icon: React.ReactElement };
 
 const ALL_NAV_ITEMS: NavItem[] = [
   { name: 'Dashboard',    path: '/dashboard',     icon: <LayoutDashboard className="w-5 h-5" /> },
+  { name: 'Analytics',    path: '/analytics',     icon: <BarChart2 className="w-5 h-5" /> },
   { name: 'Profit & Loss',path: '/profit-loss',   icon: <BarChart2 className="w-5 h-5" /> },
   { name: 'Tax Report',   path: '/tax-report',    icon: <BarChart2 className="w-5 h-5" /> },
   { name: 'Menu',         path: '/menu',          icon: <MenuSquare className="w-5 h-5" /> },
@@ -49,8 +50,8 @@ const ALL_NAV_ITEMS: NavItem[] = [
 
 // What each role can see in the manager dashboard sidebar
 const ROLE_NAV_MAP: Record<string, string[]> = {
-  owner:   ['Dashboard', 'Profit & Loss', 'Tax Report', 'Menu', 'Tables', 'POS', 'Order Status', 'Order History', 'Checkout', 'Reservations', 'Waitlist', 'Inventory', 'Suppliers', 'Transactions', 'Audit Logs', 'Staff', 'Payroll', 'Settings'],
-  manager: ['Dashboard', 'Menu', 'Tables', 'POS', 'Order Status', 'Order History', 'Checkout', 'Reservations', 'Waitlist', 'Inventory', 'Transactions', 'Audit Logs', 'Staff', 'Schedule', 'Attendance', 'Feedback'],
+  owner:   ['Dashboard', 'Analytics', 'Profit & Loss', 'Tax Report', 'Menu', 'Tables', 'POS', 'Order Status', 'Order History', 'Checkout', 'Reservations', 'Waitlist', 'Inventory', 'Suppliers', 'Transactions', 'Audit Logs', 'Staff', 'Payroll', 'Settings'],
+  manager: ['Dashboard', 'Analytics', 'Menu', 'Tables', 'POS', 'Order Status', 'Order History', 'Checkout', 'Reservations', 'Waitlist', 'Inventory', 'Transactions', 'Audit Logs', 'Staff', 'Schedule', 'Attendance', 'Feedback'],
   waiter:  ['Tables', 'POS', 'Order Status', 'Order History', 'Checkout', 'My Orders', 'Tips'],
   host:    ['Tables', 'Reservations', 'Waitlist'],
   cashier: ['Checkout', 'Order Status', 'Transactions'],
@@ -76,7 +77,7 @@ const Sidebar = () => {
   const navItems = ALL_NAV_ITEMS.filter(item => allowedNames.includes(item.name));
 
   return (
-    <aside className="w-64 bg-sidebar-bg border-r border-sidebar-border h-screen sticky top-0 flex flex-col transition-all duration-300">
+    <aside className="w-64 bg-sidebar-bg border-r border-sidebar-border h-screen sticky top-0 flex flex-col transition-all duration-150">
       {/* Brand Header */}
       <div className="h-16 flex items-center px-6 border-b border-sidebar-border">
         <div className="w-8 h-8 bg-brand-primary rounded-lg flex items-center justify-center mr-3 shadow-elevated">
@@ -103,7 +104,7 @@ const Sidebar = () => {
             key={item.name}
             to={item.path}
             className={({ isActive }) => `
-              flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200
+              flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-all duration-150
               ${isActive 
                 ? 'bg-sidebar-item-active text-white shadow-sm' 
                 : 'text-gray-400 hover:bg-sidebar-item hover:text-white'

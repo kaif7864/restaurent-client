@@ -33,6 +33,7 @@ const CheckoutPage = () => {
     payDirectOrder,
     generateBill,
     processPayment,
+    cancelSession,
     directOrders,
     selectedSession,
     selectedDirectOrder,
@@ -57,6 +58,7 @@ const CheckoutPage = () => {
         selectedSessionId={selectedSessionId}
         setSelectedSessionId={setSelectedSessionId}
         formatCurrency={formatCurrency}
+        cancelSession={cancelSession}
       />
 
       <CheckoutPaymentPanel
@@ -84,6 +86,7 @@ const CheckoutPage = () => {
         setIsPrintModalOpen={setIsPrintModalOpen}
         generateBill={generateBill}
         processPayment={processPayment}
+        cancelSession={cancelSession}
         payDirectOrder={payDirectOrder}
         setIsCashfreeModalOpen={setIsCashfreeModalOpen}
       />

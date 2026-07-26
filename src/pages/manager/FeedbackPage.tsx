@@ -1,25 +1,31 @@
 import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import api from '@/services/api';
 import { Card } from '@/components/ui/Card';
 import { MessageSquare, Star, ThumbsUp, Filter, Search } from 'lucide-react';
-
-const DUMMY_FEEDBACKS = [
-  { id: '1', customerName: 'Aarav Sharma', rating: 5, comment: 'Amazing food quality and super fast service! Loved the paneer butter masala.', date: '2026-07-25', table: 'Table 4' },
-  { id: '2', customerName: 'Riya Sen', rating: 4, comment: 'Great ambience. The mocktails were top notch.', date: '2026-07-24', table: 'Table 2' },
-  { id: '3', customerName: 'Vikram Malhotra', rating: 5, comment: 'Staff was extremely polite. Highly recommended for family dinners.', date: '2026-07-24', table: 'Table 7' },
-  { id: '4', customerName: 'Neha Gupta', rating: 3, comment: 'Food was decent but wait time was slightly longer than expected.', date: '2026-07-23', table: 'Table 1' },
-];
+import { TableSkeleton } from '@/components/ui/Skeleton';
 
 const FeedbackPage = () => {
   const [ratingFilter, setRatingFilter] = useState<number>(0);
   const [search, setSearch] = useState('');
 
-  const filteredFeedbacks = DUMMY_FEEDBACKS.filter(f => {
+  const { data: feedbacks = [], isLoading } = useQuery({
+    queryKey: ['feedbacks'],
+    queryFn: async () => {
+      const res = await api.get('/feedback');
+      return res.data.data;
+    }
+  });
+
+  const filteredFeedbacks = feedbacks.filter((f: any) => {
     if (ratingFilter > 0 && f.rating !== ratingFilter) return false;
-    if (search && !f.customerName.toLowerCase().includes(search.toLowerCase()) && !f.comment.toLowerCase().includes(search.toLowerCase())) return false;
+    if (search && !f.customerName.toLowerCase().includes(search.toLowerCase()) && !(f.comment || '').toLowerCase().includes(search.toLowerCase())) return false;
     return true;
   });
 
-  const avgRating = (DUMMY_FEEDBACKS.reduce((acc, f) => acc + f.rating, 0) / DUMMY_FEEDBACKS.length).toFixed(1);
+  const avgRating = feedbacks.length > 0 
+    ? (feedbacks.reduce((acc: number, f: any) => acc + Number(f.rating), 0) / feedbacks.length).toFixed(1)
+    : '0.0';
 
   return (
     <div className="space-y-6 max-w-[1400px] mx-auto">
@@ -55,7 +61,7 @@ const FeedbackPage = () => {
           </div>
           <div>
             <p className="text-sm font-bold text-content-muted uppercase tracking-wider">Total Reviews</p>
-            <p className="text-3xl font-black text-content-primary">{DUMMY_FEEDBACKS.length}</p>
+            <p className="text-3xl font-black text-content-primary">{feedbacks.length}</p>
           </div>
         </Card>
         <Card className="flex items-center gap-4 p-5">
@@ -101,27 +107,31 @@ const FeedbackPage = () => {
           </div>
         </div>
 
-        <div className="divide-y divide-border-default">
-          {filteredFeedbacks.map(item => (
-            <div key={item.id} className="p-5 hover:bg-surface-bg/50 transition-colors space-y-2">
-              <div className="flex justify-between items-start">
-                <div>
-                  <span className="font-bold text-content-primary text-base">{item.customerName}</span>
-                  <span className="text-xs font-semibold text-content-muted ml-3">({item.table})</span>
+        {isLoading ? (
+          <div className="p-6"><TableSkeleton /></div>
+        ) : (
+          <div className="divide-y divide-border-default">
+            {filteredFeedbacks.map((item: any) => (
+              <div key={item.id} className="p-5 hover:bg-surface-bg/50 transition-colors space-y-2">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <span className="font-bold text-content-primary text-base">{item.customerName}</span>
+                    {item.tableNumber && <span className="text-xs font-semibold text-content-muted ml-3">({item.tableNumber})</span>}
+                  </div>
+                  <div className="flex items-center gap-1 bg-status-warning-bg px-2.5 py-1 rounded-lg border border-status-warning/20">
+                    <Star className="w-3.5 h-3.5 fill-status-warning text-status-warning" />
+                    <span className="text-xs font-bold text-status-warning">{item.rating}.0</span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1 bg-status-warning-bg px-2.5 py-1 rounded-lg border border-status-warning/20">
-                  <Star className="w-3.5 h-3.5 fill-status-warning text-status-warning" />
-                  <span className="text-xs font-bold text-status-warning">{item.rating}.0</span>
-                </div>
+                {item.comment && <p className="text-sm text-content-secondary">{item.comment}</p>}
+                <p className="text-xs text-content-muted font-mono">{new Date(item.createdAt).toLocaleString()}</p>
               </div>
-              <p className="text-sm text-content-secondary">{item.comment}</p>
-              <p className="text-xs text-content-muted font-mono">{item.date}</p>
-            </div>
-          ))}
-          {filteredFeedbacks.length === 0 && (
-            <div className="p-8 text-center text-content-muted">No feedbacks found.</div>
-          )}
-        </div>
+            ))}
+            {filteredFeedbacks.length === 0 && (
+              <div className="p-8 text-center text-content-muted">No feedbacks found.</div>
+            )}
+          </div>
+        )}
       </Card>
     </div>
   );

@@ -31,6 +31,7 @@ const TablesPage = () => {
   const [tableToDelete, setTableToDelete] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [minCapacity, setMinCapacity] = useState<number>(0);
+  const [viewMode, setViewMode] = useState<'grid' | 'canvas'>('grid');
 
   const { data: allTables = [], isLoading, error } = useQuery({
     queryKey: ['tables'],
@@ -104,8 +105,27 @@ const TablesPage = () => {
           <p className="text-sm text-content-secondary mt-1">Manage seating arrangements and table status</p>
         </div>
         
-        {isOwner && (
-          <div className="flex gap-3">
+        <div className="flex gap-3 items-center">
+          <div className="flex bg-surface-card p-1 rounded-xl border border-border-default shadow-sm">
+            <button
+              onClick={() => setViewMode('grid')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                viewMode === 'grid' ? 'bg-brand-primary text-white shadow-sm' : 'text-content-secondary hover:text-content-primary'
+              }`}
+            >
+              Grid View
+            </button>
+            <button
+              onClick={() => setViewMode('canvas')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                viewMode === 'canvas' ? 'bg-brand-primary text-white shadow-sm' : 'text-content-secondary hover:text-content-primary'
+              }`}
+            >
+              Floor Canvas
+            </button>
+          </div>
+
+          {isOwner && (
             <button 
               onClick={() => setIsAddModalOpen(true)}
               className="flex items-center gap-2 px-4 py-2 bg-brand-primary text-white rounded-lg hover:bg-brand-secondary transition-colors font-medium shadow-sm"
@@ -113,8 +133,8 @@ const TablesPage = () => {
               <Plus className="w-5 h-5" />
               Add Table
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-4 p-4 bg-surface-card rounded-xl border border-border-default shadow-sm">
@@ -144,7 +164,29 @@ const TablesPage = () => {
 
       {/* Floor Plan Grid */}
       <div className="flex-1 bg-surface-bg/50 rounded-2xl border border-border-default p-6 overflow-y-auto custom-scrollbar">
-        {isLoading ? (
+        {viewMode === 'canvas' ? (
+          <div className="relative w-full h-[500px] bg-surface-card border-2 border-dashed border-border-default rounded-2xl overflow-hidden p-6">
+            <div className="absolute top-3 left-3 text-xs font-bold text-content-muted uppercase tracking-wider">
+              Interactive Restaurant Layout Map
+            </div>
+            <div className="w-full h-full flex flex-wrap gap-8 items-center justify-center p-8">
+              {tables.map((table: RestaurantTable, i: number) => (
+                <div
+                  key={table.id}
+                  onClick={() => setSelectedTable(table)}
+                  className={`
+                    w-28 h-28 rounded-full border-4 flex flex-col items-center justify-center shadow-lg cursor-pointer hover:scale-110 transition-transform
+                    ${STATUS_COLORS[table.status as keyof typeof STATUS_COLORS]}
+                  `}
+                >
+                  <span className="font-black text-lg text-content-primary">{table.name}</span>
+                  <span className="text-[10px] font-bold uppercase">{table.status.replace('_', ' ')}</span>
+                  <span className="text-[10px] font-semibold text-content-muted mt-0.5">Cap: {table.capacity}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : isLoading ? (
           <FloorPlanSkeleton />
         ) : error ? (
           <div className="flex items-center justify-center h-full text-status-error font-medium">

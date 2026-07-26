@@ -111,11 +111,10 @@ const POSPage = () => {
                   
                   return (
                   <motion.div 
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    whileInView={{ opacity: 1, scale: 1 }}
-                    viewport={{ once: false, margin: "50px" }}
-                    exit={{ opacity: 0, scale: 0.9 }}
-                    transition={{ duration: 0.2, delay: (idx % 10) * 0.03 }}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.08 }}
                     key={item.id} 
                     onClick={() => {
                       if (!item.isAvailable) return;
@@ -125,14 +124,14 @@ const POSPage = () => {
                         addItem(item);
                       }
                     }}
-                    className={`bg-surface-card rounded-2xl overflow-hidden shadow-sm border border-border-default hover:shadow-md transition-all duration-300 group flex flex-col h-full ${!item.isAvailable ? 'opacity-60 grayscale-[0.5] cursor-not-allowed' : 'cursor-pointer hover:border-brand-primary'}`}
+                    className={`bg-surface-card rounded-2xl overflow-hidden shadow-sm border border-border-default hover:shadow-md transition-all duration-100 group flex flex-col h-full ${!item.isAvailable ? 'opacity-60 grayscale-[0.5] cursor-not-allowed' : 'cursor-pointer hover:border-brand-primary'}`}
                   >
                   <div className="relative h-36 w-full bg-surface-input">
                     {item.imageUrl ? (
                       <img 
                         src={item.imageUrl} 
                         alt={item.name} 
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" 
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-content-muted text-sm">

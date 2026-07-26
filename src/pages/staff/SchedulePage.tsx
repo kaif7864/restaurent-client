@@ -19,6 +19,14 @@ const SchedulePage = () => {
     }
   });
 
+  const { data: schedules = [], isLoading: isLoadingSchedules } = useQuery({
+    queryKey: ['schedules'],
+    queryFn: async () => {
+      const res = await api.get('/schedule');
+      return res.data.data;
+    }
+  });
+
   const weekDays = Array.from({ length: 7 }).map((_, i) => addDays(currentWeekStart, i));
 
   return (
@@ -91,21 +99,29 @@ const SchedulePage = () => {
         </div>
 
         <div className="grid grid-cols-7 divide-x divide-border-default min-h-[350px]">
-          {weekDays.map((day, idx) => (
-            <div key={idx} className="p-3 space-y-2 bg-surface-bg/30">
-              {staffList.slice(0, (idx % 3) + 2).map((staff: any) => (
-                <div 
-                  key={staff.id}
-                  className="p-2 bg-surface-card border border-border-default rounded-lg shadow-sm flex flex-col gap-1 hover:border-brand-primary/40 transition-colors"
-                >
-                  <p className="text-xs font-bold text-content-primary truncate">{staff.name}</p>
-                  <span className="text-[10px] font-semibold text-content-muted uppercase bg-surface-elevated px-1.5 py-0.5 rounded w-fit">
-                    {staff.roles?.[0] || 'Staff'}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ))}
+          {weekDays.map((day, idx) => {
+            const dateStr = day.toISOString().split('T')[0];
+            const daySchedules = schedules.filter((s: any) => s.date.startsWith(dateStr) && s.shift === selectedShift);
+
+            return (
+              <div key={idx} className="p-3 space-y-2 bg-surface-bg/30">
+                {daySchedules.map((item: any) => (
+                  <div 
+                    key={item.id}
+                    className="p-2 bg-surface-card border border-border-default rounded-lg shadow-sm flex flex-col gap-1 hover:border-brand-primary/40 transition-colors"
+                  >
+                    <p className="text-xs font-bold text-content-primary truncate">{item.user?.name || 'Staff'}</p>
+                    <span className="text-[10px] font-semibold text-content-muted uppercase bg-surface-elevated px-1.5 py-0.5 rounded w-fit">
+                      {item.user?.roles?.[0] || 'Staff'}
+                    </span>
+                  </div>
+                ))}
+                {daySchedules.length === 0 && (
+                  <p className="text-[11px] text-content-muted text-center py-4 italic">No shift</p>
+                )}
+              </div>
+            );
+          })}
         </div>
       </Card>
     </div>

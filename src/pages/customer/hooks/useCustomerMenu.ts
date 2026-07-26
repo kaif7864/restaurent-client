@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
+import api from '@/services/api';
 import toast from 'react-hot-toast';
 
 export const useCustomerMenu = (tableId: string, customerSession: { name: string; phone: string; token: string }) => {
@@ -27,7 +27,7 @@ export const useCustomerMenu = (tableId: string, customerSession: { name: string
   useEffect(() => {
     const fetchMenu = async () => {
       try {
-        const res = await axios.get(`/api/v1/customer/menu/${tableId}`);
+        const res = await api.get(`/customer/menu/${tableId}`);
         if (res.data.success) {
           setCategories(res.data.data);
           const items = res.data.data.flatMap((c: any) => c.items.map((i: any) => ({ ...i, categoryName: c.name })));
@@ -51,7 +51,7 @@ export const useCustomerMenu = (tableId: string, customerSession: { name: string
         if (orderId && linkId) {
           try {
             toast.loading('Verifying payment...', { id: 'verify_payment' });
-            const res = await axios.post(`/api/v1/customer/orders/${orderId}/verify-payment`, { linkId });
+            const res = await api.post(`/customer/orders/${orderId}/verify-payment`, { linkId });
             if (res.data.success && res.data.status === 'PAID') {
               toast.success('Payment successful! Here is your receipt.', { id: 'verify_payment' });
               setReceiptOrder(res.data.order);
@@ -97,7 +97,7 @@ export const useCustomerMenu = (tableId: string, customerSession: { name: string
       }
 
       try {
-        const res = await axios.get(`/api/v1/customer/orders/${tableId}?phone=${encodeURIComponent(customerSession.phone)}`);
+        const res = await api.get(`/customer/orders/${tableId}?phone=${encodeURIComponent(customerSession.phone)}`);
         if (res.data.success && res.data.data.length > 0) {
           const latestOrder = res.data.data[0];
 
@@ -165,7 +165,7 @@ export const useCustomerMenu = (tableId: string, customerSession: { name: string
         return { itemId: id, quantity: qty, price: parseFloat(item.price) };
       });
 
-      await axios.post('/api/v1/customer/order', {
+      await api.post('/customer/order', {
         tableId,
         items: itemsPayload,
         customerName: customerSession.name,

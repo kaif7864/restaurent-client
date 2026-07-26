@@ -3,7 +3,7 @@ import { menuService, MenuCategory, MenuItem } from '@/services/menu.service';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Skeleton, MenuManagementItemSkeleton } from '@/components/ui/Skeleton';
-import { Plus, Edit2, Trash2, Search, Eye, EyeOff, ChevronUp, ChevronDown, Copy, Download } from 'lucide-react';
+import { Plus, Edit2, Trash2, Search, Eye, EyeOff, ChevronUp, ChevronDown, Copy, Download, Upload } from 'lucide-react';
 import MenuCategoryModal from '@/components/modals/MenuCategoryModal';
 import MenuItemModal from '@/components/modals/MenuItemModal';
 import { DietaryTag } from '@/components/ui/DietaryTag';
@@ -113,20 +113,20 @@ const MenuPage = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold font-display text-content-primary">Menu Management</h1>
           <p className="text-content-secondary text-sm mt-1">Manage categories, items, and pricing.</p>
         </div>
-        <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-content-muted" />
+        <div className="flex items-center gap-2 w-full xl:w-auto">
+          <div className="relative w-44 sm:w-48">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-content-muted" />
             <input
               type="text"
               placeholder="Search items..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="ui-input ui-input-md pl-9 w-full"
+              className="ui-input ui-input-sm pl-8 text-xs w-full py-1.5"
             />
           </div>
           <Button 
@@ -146,25 +146,68 @@ const MenuPage = () => {
               a.click();
             }}
             variant="secondary" 
-            className="whitespace-nowrap"
+            className="whitespace-nowrap px-2.5 py-1.5 text-xs h-9"
             title="Export Menu as CSV"
           >
-            <Download className="w-4 h-4 mr-2" />
+            <Download className="w-3.5 h-3.5 mr-1" />
             Export
           </Button>
+
+          <label className="ui-button ui-button-sm bg-surface-elevated hover:bg-surface-bg border border-border-default text-content-primary text-xs font-medium whitespace-nowrap cursor-pointer flex items-center px-2.5 py-1.5 h-9 rounded-lg shadow-sm">
+            <Upload className="w-3.5 h-3.5 mr-1" />
+            Import CSV
+            <input 
+              type="file" 
+              accept=".csv" 
+              className="hidden" 
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = async (evt) => {
+                  const text = evt.target?.result as string;
+                  const lines = text.split('\n').slice(1);
+                  let importedCount = 0;
+                  for (const line of lines) {
+                    const parts = line.split(',').map(p => p.replace(/^"|"$/g, '').trim());
+                    if (parts.length >= 3 && parts[1]) {
+                      const [catName, itemName, priceStr, isAvailStr, typeStr, descStr] = parts;
+                      let cat = categories.find(c => c.name.toLowerCase() === catName.toLowerCase());
+                      if (!cat && catName) {
+                        cat = await menuService.createCategory({ name: catName, sortOrder: categories.length });
+                        setCategories(prev => [...prev, cat!]);
+                      }
+                      if (cat) {
+                        const newItem = await menuService.createItem({
+                          categoryId: cat.id,
+                          name: itemName,
+                          price: parseFloat(priceStr) || 0,
+                          isAvailable: isAvailStr !== 'false',
+                          description: descStr || '',
+                          metadata: { type: (typeStr || 'veg') as any }
+                        });
+                        setItems(prev => [...prev, newItem]);
+                        importedCount++;
+                      }
+                    }
+                  }
+                  alert(`Successfully imported ${importedCount} menu items!`);
+                };
+                reader.readAsText(file);
+              }}
+            />
+          </label>
           <Button onClick={() => {
             setEditingCategory(null);
             setIsCategoryModalOpen(true);
-          }} variant="secondary" className="whitespace-nowrap">
-            <Plus className="w-4 h-4 mr-2" />
-            Add Category
+          }} variant="secondary" className="whitespace-nowrap px-2.5 py-1.5 text-xs h-9">
+            <Plus className="w-3.5 h-3.5 mr-1" /> Category
           </Button>
           <Button onClick={() => {
             setEditingItem(null);
             setIsItemModalOpen(true);
-          }} className="whitespace-nowrap">
-            <Plus className="w-4 h-4 mr-2" />
-            Add Item
+          }} className="bg-brand-primary hover:bg-brand-secondary text-white whitespace-nowrap px-2.5 py-1.5 text-xs h-9">
+            <Plus className="w-3.5 h-3.5 mr-1" /> Add Item
           </Button>
         </div>
       </div>

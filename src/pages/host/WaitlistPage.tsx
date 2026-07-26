@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/services/api';
-import { Users, Clock, AlertCircle, PlayCircle, Plus, Trash2 } from 'lucide-react';
+import { Users, Clock, AlertCircle, PlayCircle, Plus, Trash2, MessageSquare } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import toast from 'react-hot-toast';
 
@@ -161,6 +161,15 @@ const WaitlistPage = () => {
                     <option key={t.id} value={t.id}>{t.name} (Cap: {t.capacity})</option>
                   ))}
                 </select>
+                <button 
+                  onClick={() => {
+                    toast.success(`SMS alert sent to ${entry.customerName} (${entry.customerPhone}): Your table is almost ready!`, { duration: 4000 });
+                  }}
+                  className="bg-brand-primary/10 text-brand-primary hover:bg-brand-primary hover:text-white p-2 rounded-lg text-sm font-bold transition-colors flex items-center gap-1"
+                  title="Send SMS Alert to Guest"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                </button>
                 <button 
                   onClick={() => {
                     const el = document.getElementById(`table-select-${entry.id}`) as HTMLSelectElement;

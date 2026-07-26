@@ -1,6 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useAuthStore } from '@/stores/authStore';
-import { Bell, Search, LogOut, User as UserIcon, Clock } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { useSocket } from '@/hooks/useSocket';
+import { 
+  Bell, Search, LogOut, User as UserIcon, Clock, 
+  CheckCircle, AlertCircle, Sparkles, ChevronRight, X 
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import api from '@/services/api';
 import toast from 'react-hot-toast';
@@ -9,6 +14,7 @@ const Topbar = () => {
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
   const [isClockedIn, setIsClockedIn] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
 
   useEffect(() => {
     // Check if user is clocked in
@@ -27,6 +33,40 @@ const Topbar = () => {
     checkStatus();
   }, [user]);
 
+  // Query live orders requiring approval or action
+  const { data: allOrders = [], refetch: refetchOrders } = useQuery({
+    queryKey: ['topbar-notifications-orders'],
+    queryFn: async () => {
+      const res = await api.get('/orders');
+      return res.data.data || [];
+    },
+    refetchInterval: 5000
+  });
+
+  // Query live tables needing cleaning
+  const { data: tables = [], refetch: refetchTables } = useQuery({
+    queryKey: ['topbar-notifications-tables'],
+    queryFn: async () => {
+      const res = await api.get('/tables');
+      return res.data.data || [];
+    },
+    refetchInterval: 5000
+  });
+
+  // Socket listener for real-time alerts
+  useSocket(() => {
+    refetchOrders();
+    refetchTables();
+  });
+
+  const pendingApprovalOrders = allOrders.filter((o: any) =>
+    o.status === 'pending_approval' || o.items?.some((i: any) => i.status === 'pending_approval')
+  );
+
+  const tablesNeedingCleaning = tables.filter((t: any) => t.status === 'needs_cleaning');
+
+  const totalNotifications = pendingApprovalOrders.length + tablesNeedingCleaning.length;
+
   const toggleClock = async () => {
     try {
       if (isClockedIn) {
@@ -43,13 +83,24 @@ const Topbar = () => {
     }
   };
 
+  const handleApproveOrder = async (orderId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await api.patch(`/orders/${orderId}/status`, { status: 'sent' });
+      toast.success('Order Approved & Sent to Kitchen!');
+      refetchOrders();
+    } catch (err) {
+      toast.error('Failed to approve order');
+    }
+  };
+
   const handleLogout = () => {
     logout();
     navigate('/login');
   };
 
   return (
-    <header className="h-16 bg-surface-card border-b border-border-default sticky top-0 z-20 flex items-center justify-between px-6 shadow-sm">
+    <header className="h-16 bg-surface-card border-b border-border-default sticky top-0 z-30 flex items-center justify-between px-6 shadow-sm">
       
       {/* Left side: Search */}
       <div className="flex-1 max-w-md">
@@ -64,7 +115,7 @@ const Topbar = () => {
       </div>
 
       {/* Right side: Actions & Profile */}
-      <div className="flex items-center space-x-4">
+      <div className="flex items-center space-x-4 relative">
         {/* Clock In/Out */}
         <button 
           onClick={toggleClock}
@@ -78,11 +129,126 @@ const Topbar = () => {
           {isClockedIn ? 'Clocked In' : 'Clock In'}
         </button>
 
-        {/* Notifications */}
-        <button className="relative p-2 text-content-secondary hover:text-brand-primary hover:bg-brand-primary/10 rounded-full transition-colors">
-          <Bell className="w-5 h-5" />
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-status-error rounded-full ring-2 ring-surface-card"></span>
-        </button>
+        {/* ── FUNCTIONAL BELL NOTIFICATION BUTTON ── */}
+        <div className="relative">
+          <button 
+            onClick={() => setShowNotifications(!showNotifications)}
+            className={`relative p-2 rounded-full transition-colors ${
+              totalNotifications > 0 
+                ? 'text-brand-primary bg-brand-primary/10 hover:bg-brand-primary/20' 
+                : 'text-content-secondary hover:text-brand-primary hover:bg-brand-primary/10'
+            }`}
+            title="Live Notifications"
+          >
+            <Bell className="w-5 h-5" />
+            {totalNotifications > 0 && (
+              <span className="absolute top-1 right-1 min-w-[18px] h-[18px] bg-status-error text-white font-black text-[10px] rounded-full flex items-center justify-center px-1 ring-2 ring-surface-card animate-pulse">
+                {totalNotifications}
+              </span>
+            )}
+          </button>
+
+          {/* ── NOTIFICATION DROPDOWN POPOVER ── */}
+          {showNotifications && (
+            <div className="absolute right-0 mt-3 w-96 bg-surface-card border border-border-default rounded-2xl shadow-2xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+              <div className="p-4 bg-surface-elevated border-b border-border-default flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Bell className="w-4 h-4 text-brand-primary" />
+                  <span className="font-bold text-sm text-content-primary">Notifications</span>
+                  {totalNotifications > 0 && (
+                    <span className="bg-status-error text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                      {totalNotifications} New
+                    </span>
+                  )}
+                </div>
+                <button 
+                  onClick={() => setShowNotifications(false)}
+                  className="text-content-muted hover:text-content-primary"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="max-h-80 overflow-y-auto custom-scrollbar divide-y divide-border-default">
+                {pendingApprovalOrders.map((order: any) => (
+                  <div 
+                    key={order.id}
+                    onClick={() => {
+                      setShowNotifications(false);
+                      navigate('/order-status');
+                    }}
+                    className="p-3.5 hover:bg-surface-bg transition-colors cursor-pointer flex flex-col gap-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-status-error animate-ping" />
+                        <span className="font-bold text-xs text-content-primary">
+                          Table {order.table?.name || 'Takeout'} — Order Approval
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-mono text-content-muted">
+                        #{order.id.slice(0, 6).toUpperCase()}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-content-secondary">
+                      {order.items?.length || 0} item(s) pending manager approval
+                    </p>
+
+                    <div className="flex gap-2 mt-1">
+                      <button
+                        onClick={(e) => handleApproveOrder(order.id, e)}
+                        className="bg-status-success text-white text-[11px] font-bold px-3 py-1 rounded-md shadow-xs hover:bg-status-success/90"
+                      >
+                        ✅ Approve Now
+                      </button>
+                    </div>
+                  </div>
+                ))}
+
+                {tablesNeedingCleaning.map((t: any) => (
+                  <div 
+                    key={t.id}
+                    onClick={() => {
+                      setShowNotifications(false);
+                      navigate('/tables');
+                    }}
+                    className="p-3.5 hover:bg-surface-bg transition-colors cursor-pointer flex items-center justify-between"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Sparkles className="w-4 h-4 text-status-warning" />
+                      <div>
+                        <p className="text-xs font-bold text-content-primary">Table {t.name || t.number} Needs Cleaning</p>
+                        <p className="text-[11px] text-content-muted">Busser attention required</p>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-content-muted" />
+                  </div>
+                ))}
+
+                {totalNotifications === 0 && (
+                  <div className="p-8 text-center flex flex-col items-center justify-center text-content-muted gap-2">
+                    <CheckCircle className="w-8 h-8 text-status-success opacity-40" />
+                    <p className="text-xs font-bold text-content-primary">All Caught Up!</p>
+                    <p className="text-[11px]">No active notifications or pending approvals right now.</p>
+                  </div>
+                )}
+              </div>
+
+              <div className="p-2.5 bg-surface-bg border-t border-border-default text-center">
+                <button
+                  onClick={() => {
+                    setShowNotifications(false);
+                    navigate('/order-status');
+                  }}
+                  className="text-xs font-bold text-brand-primary hover:underline"
+                >
+                  View All Orders & Activities →
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
 
         <div className="h-6 w-px bg-border-strong mx-2"></div>
 

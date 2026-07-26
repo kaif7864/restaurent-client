@@ -39,8 +39,15 @@ export const useOrderStatus = () => {
 
   useEffect(() => {
     fetchOrders();
-    const interval = setInterval(fetchOrders, 5000);
-    return () => clearInterval(interval);
+    const interval = setInterval(fetchOrders, 3000);
+
+    const handleRealtimeUpdate = () => fetchOrders();
+    window.addEventListener('order-updated', handleRealtimeUpdate);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('order-updated', handleRealtimeUpdate);
+    };
   }, []);
 
   const toggleExpanded = (id: string) => setExpanded(prev => ({ ...prev, [id]: !prev[id] }));

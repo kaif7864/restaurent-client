@@ -1,7 +1,7 @@
 import React from 'react';
 import { CheckCircle, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
-import axios from 'axios';
+import api from '@/services/api';
 
 interface CustomerStatusViewProps {
   activeOrder: any;
@@ -201,7 +201,7 @@ export const CustomerStatusView: React.FC<CustomerStatusViewProps> = ({
                 onClick={async () => {
                   try {
                     setBillCooldown(999);
-                    const res = await axios.post(`/api/v1/customer/orders/${activeOrder.id}/pay-online`, {
+                    const res = await api.post(`/customer/orders/${activeOrder.id}/pay-online`, {
                       amount: activeOrder.total,
                       name: customerSession.name,
                       phone: customerSession.phone,

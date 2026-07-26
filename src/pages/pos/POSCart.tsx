@@ -2,7 +2,7 @@ import React from 'react';
 import { usePOSStore } from '@/stores/posStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { Button } from '@/components/ui/Button';
-import { Receipt, AlertCircle } from 'lucide-react';
+import { Receipt, AlertCircle, Scissors } from 'lucide-react';
 import api from '@/services/api';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
@@ -15,6 +15,8 @@ const POSCart = () => {
   const [loading, setLoading] = React.useState(false);
   const [orderNotes, setOrderNotes] = React.useState('');
   const [discountPercent, setDiscountPercent] = React.useState<number>(0);
+  const [isSplitMode, setIsSplitMode] = React.useState(false);
+  const [splitAssignment, setSplitAssignment] = React.useState<Record<string, 'A' | 'B'>>({});
   const [isTableModalOpen, setIsTableModalOpen] = React.useState(false);
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -71,11 +73,23 @@ const POSCart = () => {
       <div className="p-4 bg-surface-card border-b border-border-default z-10 shadow-sm flex-shrink-0">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-content-primary font-display">Current Order</h2>
-          {tableName && (
-            <span className="px-2.5 py-1 text-xs font-bold bg-brand-primary/10 text-brand-primary border border-brand-primary/20 rounded-md">
-              Table: {tableName}
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setIsSplitMode(!isSplitMode)}
+              className={`px-2.5 py-1 text-xs font-bold rounded-lg border transition-all ${
+                isSplitMode ? 'bg-brand-primary text-white border-brand-primary shadow-sm' : 'bg-surface-input border-border-default text-content-secondary hover:text-content-primary'
+              }`}
+              title="Split cart items into Bill A / Bill B"
+            >
+              <Scissors className="w-3.5 h-3.5 inline mr-1" />
+              Split Bill
+            </button>
+            {tableName && (
+              <span className="px-2.5 py-1 text-xs font-bold bg-brand-primary/10 text-brand-primary border border-brand-primary/20 rounded-md">
+                Table: {tableName}
+              </span>
+            )}
+          </div>
         </div>
         <div className="flex gap-2 mt-3">
           {(['dine_in', 'takeout', 'delivery'] as const).map(type => (
@@ -103,15 +117,41 @@ const POSCart = () => {
           </div>
         ) : (
           cart.map(item => (
-            <POSCartItem
-              key={item.id}
-              item={item}
-              tableName={tableName}
-              getCurrencySymbol={getCurrencySymbol}
-              updateQuantity={updateQuantity}
-              updateSeatNumber={updateSeatNumber}
-              updateCourse={updateCourse}
-            />
+            <div key={item.id} className="relative">
+              <POSCartItem 
+                item={item}
+                tableName={tableName}
+                getCurrencySymbol={getCurrencySymbol}
+                updateQuantity={updateQuantity}
+                updateSeatNumber={updateSeatNumber}
+                updateCourse={updateCourse}
+              />
+              {isSplitMode && (
+                <div className="mt-1 flex items-center justify-end gap-1.5 px-2">
+                  <span className="text-[10px] font-bold text-content-muted uppercase">Assign to:</span>
+                  <button
+                    onClick={() => setSplitAssignment(prev => ({ ...prev, [item.id]: 'A' }))}
+                    className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                      (splitAssignment[item.id] || 'A') === 'A' 
+                        ? 'bg-brand-primary text-white' 
+                        : 'bg-surface-elevated text-content-secondary border border-border-default'
+                    }`}
+                  >
+                    Bill A
+                  </button>
+                  <button
+                    onClick={() => setSplitAssignment(prev => ({ ...prev, [item.id]: 'B' }))}
+                    className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                      splitAssignment[item.id] === 'B' 
+                        ? 'bg-brand-secondary text-white' 
+                        : 'bg-surface-elevated text-content-secondary border border-border-default'
+                    }`}
+                  >
+                    Bill B
+                  </button>
+                </div>
+              )}
+            </div>
           ))
         )}
       </div>

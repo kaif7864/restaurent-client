@@ -26,6 +26,7 @@ import FeedbackPage from './pages/manager/FeedbackPage';
 import StaffPage from './pages/staff/StaffPage';
 import SettingsPage from './pages/manager/SettingsPage';
 import DashboardHome from './pages/dashboard/DashboardHome';
+import AnalyticsPage from './pages/analytics/AnalyticsPage';
 import AuditLogsPage from './pages/manager/AuditLogsPage';
 import TransactionsPage from './pages/manager/TransactionsPage';
 import OrderHistoryPage from './pages/manager/OrderHistoryPage';
@@ -138,6 +139,7 @@ function App() {
             }
           >
             <Route path="dashboard" element={<DashboardHome />} />
+            <Route path="analytics" element={<AnalyticsPage />} />
             <Route path="profit-loss" element={<ComingSoonPage />} />
             <Route path="tax-report" element={<ComingSoonPage />} />
             <Route path="suppliers" element={<ComingSoonPage />} />
