@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import Modal from '@/components/ui/Modal';
-import { Loader2, ExternalLink, CheckCircle } from 'lucide-react';
+import { Loader2, ExternalLink, CheckCircle, AlertTriangle } from 'lucide-react';
 import api from '@/services/api';
 import toast from 'react-hot-toast';
 
@@ -12,10 +12,21 @@ interface CashfreeModalProps {
   onSuccess: () => void;
 }
 
+// BUG 17: Maximum polling time before timeout (15 minutes)
+const MAX_POLLING_DURATION_MS = 15 * 60 * 1000;
+const POLL_INTERVAL_MS = 3000;
+
 const CashfreeModal: React.FC<CashfreeModalProps> = ({ isOpen, onClose, amount, billId, onSuccess }) => {
   const [linkUrl, setLinkUrl] = useState<string | null>(null);
   const [linkId, setLinkId] = useState<string | null>(null);
-  const [status, setStatus] = useState<'initializing' | 'waiting' | 'paid' | 'error'>('initializing');
+  const [status, setStatus] = useState<'initializing' | 'waiting' | 'paid' | 'error' | 'timeout'>('initializing');
+  
+  // BUG 16: Use ref for onSuccess to avoid dependency changes triggering interval recreation
+  const onSuccessRef = useRef(onSuccess);
+  onSuccessRef.current = onSuccess;
+
+  // Track polling start time for timeout
+  const pollingStartRef = useRef<number>(0);
 
   useEffect(() => {
     if (!isOpen) {
@@ -31,6 +42,7 @@ const CashfreeModal: React.FC<CashfreeModalProps> = ({ isOpen, onClose, amount, 
         setLinkUrl(res.data.link_url);
         setLinkId(res.data.link_id);
         setStatus('waiting');
+        pollingStartRef.current = Date.now();
       } catch (err: any) {
         toast.error(err.response?.data?.message || 'Failed to initialize payment gateway');
         setStatus('error');
@@ -40,25 +52,34 @@ const CashfreeModal: React.FC<CashfreeModalProps> = ({ isOpen, onClose, amount, 
     initPayment();
   }, [isOpen, amount, billId]);
 
+  // BUG 16: Separate effect for polling — only depends on status and linkId (not onSuccess)
   useEffect(() => {
     if (status !== 'waiting' || !linkId) return;
 
     const interval = setInterval(async () => {
+      // BUG 17: Check if we've exceeded the max polling duration
+      if (Date.now() - pollingStartRef.current > MAX_POLLING_DURATION_MS) {
+        clearInterval(interval);
+        setStatus('timeout');
+        toast.error('Payment link timed out. Please try again or use a different payment method.');
+        return;
+      }
+
       try {
         const res = await api.get(`/payments/cashfree-status/${linkId}`);
         if (res.data.status === 'PAID') {
           setStatus('paid');
           clearInterval(interval);
           toast.success('Payment received successfully via Cashfree!');
-          onSuccess();
+          onSuccessRef.current();
         }
       } catch (err) {
         console.error('Error checking status', err);
       }
-    }, 3000);
+    }, POLL_INTERVAL_MS);
 
     return () => clearInterval(interval);
-  }, [status, linkId, onSuccess]);
+  }, [status, linkId]); // BUG 16: onSuccess removed from deps — using ref instead
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Cashfree Payment Gateway">
@@ -103,6 +124,18 @@ const CashfreeModal: React.FC<CashfreeModalProps> = ({ isOpen, onClose, amount, 
           <div className="flex flex-col items-center text-status-error">
             <p className="font-bold">Failed to connect to Cashfree.</p>
             <button onClick={onClose} className="mt-4 px-4 py-2 border border-border-default rounded-lg text-content-primary">Cancel</button>
+          </div>
+        )}
+
+        {/* BUG 17: Timeout state */}
+        {status === 'timeout' && (
+          <div className="flex flex-col items-center text-status-warning space-y-3">
+            <AlertTriangle className="w-12 h-12" />
+            <h3 className="text-lg font-bold text-content-primary">Payment Link Expired</h3>
+            <p className="text-content-secondary text-center text-sm">
+              The payment link has timed out after 15 minutes. Please close and try again.
+            </p>
+            <button onClick={onClose} className="mt-4 px-4 py-2 bg-brand-primary text-white rounded-xl font-bold">Close & Retry</button>
           </div>
         )}
       </div>

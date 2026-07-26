@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/services/api';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -50,6 +50,7 @@ export const useCheckout = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['activeOrders'] });
+      queryClient.invalidateQueries({ queryKey: ['activeSessions'] });
       setSelectedSessionId(null);
     }
   });
@@ -79,6 +80,18 @@ export const useCheckout = () => {
     }
   });
 
+  // BUG 1: Separate close-table mutation (replaces ₹0 payment hack)
+  const closeTable = useMutation({
+    mutationFn: async (billId: string) => {
+      return api.post(`/bills/${billId}/close-table`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['activeSessions'] });
+      queryClient.invalidateQueries({ queryKey: ['activeOrders'] });
+      setSelectedSessionId(null);
+    }
+  });
+
   const cancelSession = useMutation({
     mutationFn: async (sessionId: string) => {
       return api.delete(`/sessions/${sessionId}`);
@@ -90,7 +103,7 @@ export const useCheckout = () => {
     }
   });
 
-  const directOrders = allActiveOrders.filter((o: any) => !o.sessionId);
+  const directOrders = allActiveOrders.filter((o: any) => !o.sessionId && !['paid', 'voided', 'closed', 'completed'].includes(o.status));
   const selectedSession = activeSessions.find((s: any) => s.id === selectedSessionId);
   const selectedDirectOrder = directOrders.find((o: any) => o.id === selectedSessionId);
   const activeBill = selectedSession?.bills?.[0];
@@ -101,6 +114,12 @@ export const useCheckout = () => {
   
   const totalPaid = activeBill?.payments?.filter((p:any) => p.status === 'completed').reduce((sum: number, p: any) => sum + Number(p.amount), 0) || 0;
   const remainingAmount = Math.max(0, sessionTotal - totalPaid);
+
+  // BUG 14: Safe parsing of paymentAmount string to number — handles empty string and NaN
+  const parsedPaymentAmount = (() => {
+    const parsed = parseFloat(paymentAmount);
+    return isNaN(parsed) || parsed < 0 ? 0 : Math.round(parsed * 100) / 100; // Round to 2 decimals
+  })();
 
   const toggleItemSelection = (itemId: string, itemPrice: number, checked: boolean) => {
     const newSet = new Set(selectedItemsForPayment);
@@ -136,9 +155,19 @@ export const useCheckout = () => {
 
   useEffect(() => {
     if ((activeBill || selectedDirectOrder) && selectedSessionId) {
-      setPaymentAmount(remainingAmount.toString());
+      setPaymentAmount(remainingAmount.toFixed(2));
     }
   }, [activeBill?.id, selectedDirectOrder?.id, selectedSessionId, remainingAmount]);
+
+  // BUG 16: Memoize the cashfree onSuccess callback to prevent interval re-creation
+  const onCashfreeSuccess = useCallback(() => {
+    setIsCashfreeModalOpen(false);
+    if (activeBill) {
+      processPayment.mutate({ billId: activeBill.id, amount: parsedPaymentAmount, method: paymentMethod });
+    } else if (selectedDirectOrder) {
+      payDirectOrder.mutate({ orderId: selectedDirectOrder.id, amount: parsedPaymentAmount, method: paymentMethod });
+    }
+  }, [activeBill?.id, selectedDirectOrder?.id, parsedPaymentAmount, paymentMethod]);
   
   const filteredSessions = activeSessions.filter((s: any) => {
     const tableName = (s.table?.name || '').toLowerCase();
@@ -154,6 +183,7 @@ export const useCheckout = () => {
     setPaymentMethod,
     paymentAmount,
     setPaymentAmount,
+    parsedPaymentAmount,
     searchQuery,
     setSearchQuery,
     discountPercent,
@@ -171,6 +201,7 @@ export const useCheckout = () => {
     payDirectOrder,
     generateBill,
     processPayment,
+    closeTable,
     cancelSession,
     directOrders,
     selectedSession,
@@ -182,6 +213,8 @@ export const useCheckout = () => {
     totalPaid,
     remainingAmount,
     toggleItemSelection,
-    filteredSessions
+    filteredSessions,
+    allActiveOrders,
+    onCashfreeSuccess
   };
 };

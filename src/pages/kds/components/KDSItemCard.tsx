@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, PlayCircle, CheckCircle2 } from 'lucide-react';
+import { BookOpen, PlayCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { OrderItem } from '../hooks/useKDS';
 
 interface KDSItemCardProps {
@@ -21,6 +21,8 @@ export const KDSItemCard: React.FC<KDSItemCardProps> = ({
   setSelectedRecipeItem,
   updateItemStatus
 }) => {
+  const isItemUpdating = updating === item.id;
+
   return (
     <div className="p-4 rounded-xl border border-border-default bg-surface-card shadow-sm group hover:border-brand-primary/30 transition-colors flex flex-col justify-between">
       <div className="flex items-start gap-4">
@@ -57,19 +59,45 @@ export const KDSItemCard: React.FC<KDSItemCardProps> = ({
         {item.status === 'sent' && canPrepItems && (
           <button 
             onClick={() => updateItemStatus(orderId, item.id, 'preparing')}
-            disabled={updating === item.id}
-            className="flex-1 flex items-center justify-center gap-2 bg-surface-elevated border border-border-strong hover:bg-status-info hover:text-white hover:border-status-info text-content-primary rounded-lg text-sm font-semibold transition-all shadow-sm active:scale-95 py-2"
+            disabled={isItemUpdating}
+            className={`flex-1 flex items-center justify-center gap-2 border text-content-primary rounded-lg text-sm font-semibold transition-all shadow-sm active:scale-95 py-2 ${
+              isItemUpdating 
+                ? 'bg-status-info/10 border-status-info/30 cursor-wait opacity-80' 
+                : 'bg-surface-elevated border-border-strong hover:bg-status-info hover:text-white hover:border-status-info'
+            }`}
           >
-            <PlayCircle className="w-4 h-4" /> Start Prep
+            {isItemUpdating ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin text-status-info" />
+                <span>Starting...</span>
+              </>
+            ) : (
+              <>
+                <PlayCircle className="w-4 h-4" />
+                <span>Start Prep</span>
+              </>
+            )}
           </button>
         )}
         {item.status === 'preparing' && canPrepItems && (
           <button 
             onClick={() => updateItemStatus(orderId, item.id, 'ready')}
-            disabled={updating === item.id}
-            className="flex-1 flex items-center justify-center gap-2 bg-brand-primary hover:brightness-110 text-white rounded-lg text-sm font-semibold transition-all shadow-md active:scale-95 py-2"
+            disabled={isItemUpdating}
+            className={`flex-1 flex items-center justify-center gap-2 bg-brand-primary text-white rounded-lg text-sm font-semibold transition-all shadow-md active:scale-95 py-2 ${
+              isItemUpdating ? 'opacity-70 cursor-wait' : 'hover:brightness-110'
+            }`}
           >
-            <CheckCircle2 className="w-4 h-4" /> Mark Ready
+            {isItemUpdating ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin text-white" />
+                <span>Updating...</span>
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Mark Ready</span>
+              </>
+            )}
           </button>
         )}
         {item.status === 'ready' && canPrepItems && (

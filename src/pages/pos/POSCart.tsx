@@ -30,12 +30,15 @@ const POSCart = () => {
   const getCurrencySymbol = useSettingsStore(state => state.getCurrencySymbol);
   const taxRate = useSettingsStore(state => state.settings?.taxRate ?? 5) / 100;
 
+  const isSubmittingRef = React.useRef(false);
+
   const handlePlaceOrder = async () => {
-    if (cart.length === 0) return;
+    if (isSubmittingRef.current || cart.length === 0) return;
     if (orderType === 'dine_in' && !tableId) {
       setIsTableModalOpen(true);
       return;
     }
+    isSubmittingRef.current = true;
     setLoading(true);
     try {
       await api.post('/orders', {
@@ -64,6 +67,7 @@ const POSCart = () => {
       toast.error(err.response?.data?.message || 'Failed to place order');
     } finally {
       setLoading(false);
+      isSubmittingRef.current = false;
     }
   };
 
@@ -210,7 +214,7 @@ const POSCart = () => {
 
         <Button
           className="w-full mt-4 h-12 text-base font-semibold shadow-brand-primary/30"
-          disabled={cart.length === 0}
+          disabled={cart.length === 0 || loading || isSubmittingRef.current}
           isLoading={loading}
           onClick={handlePlaceOrder}
         >

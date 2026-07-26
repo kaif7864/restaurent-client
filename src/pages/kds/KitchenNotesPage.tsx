@@ -70,8 +70,17 @@ const KitchenNotesPage = () => {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-4xl">
-        {isLoading && <div className="text-content-muted">Loading notes...</div>}
-        {notes.length === 0 && !isLoading && <div className="text-content-muted">No notes found. Add one above.</div>}
+        {isLoading && [1, 2, 3, 4].map((n) => (
+          <div key={n} className="bg-surface-card p-4 rounded-xl border border-border-default space-y-3 animate-pulse">
+            <div className="flex justify-between items-start">
+              <div className="h-5 bg-surface-input rounded w-1/2" />
+              <div className="h-3 bg-surface-input rounded w-1/4" />
+            </div>
+            <div className="h-4 bg-surface-input rounded w-3/4" />
+            <div className="h-3 bg-surface-input rounded w-1/3" />
+          </div>
+        ))}
+        {notes.length === 0 && !isLoading && <div className="text-content-muted col-span-full">No notes found. Add one above.</div>}
         {notes.map((note: any) => (
           <Card
             key={note.id}

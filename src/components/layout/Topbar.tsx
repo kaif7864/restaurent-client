@@ -1,20 +1,45 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuthStore } from '@/stores/authStore';
 import { useQuery } from '@tanstack/react-query';
 import { useSocket } from '@/hooks/useSocket';
 import { 
   Bell, Search, LogOut, User as UserIcon, Clock, 
-  CheckCircle, AlertCircle, Sparkles, ChevronRight, X 
+  CheckCircle, AlertCircle, Sparkles, ChevronRight, X, PhoneCall, Check
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useOrderLockStore } from '@/stores/orderLockStore';
 import api from '@/services/api';
 import toast from 'react-hot-toast';
+import RejectionReasonModal from '@/components/modals/RejectionReasonModal';
 
 const Topbar = () => {
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
+  const { lockOrder, unlockOrder, isOrderLocked } = useOrderLockStore();
   const [isClockedIn, setIsClockedIn] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [waiterCalls, setWaiterCalls] = useState<any[]>([]);
+  const [rejectTargetOrder, setRejectTargetOrder] = useState<any>(null);
+  const [isRejecting, setIsRejecting] = useState(false);
+
+  const notificationRef = useRef<HTMLDivElement>(null);
+
+  // Click Outside Listener Hook for Notification Dropdown
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (notificationRef.current && !notificationRef.current.contains(event.target as Node)) {
+        setShowNotifications(false);
+      }
+    };
+    if (showNotifications) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showNotifications]);
+
+  const isManagerOrOwner = user?.roles?.some((r: string) => ['owner', 'manager'].includes(r));
 
   useEffect(() => {
     // Check if user is clocked in
@@ -53,10 +78,19 @@ const Topbar = () => {
     refetchInterval: 5000
   });
 
-  // Socket listener for real-time alerts
-  useSocket(() => {
+  // Socket listener for real-time alerts (Orders, Tables & Waiter Calls)
+  useSocket((data: any) => {
     refetchOrders();
     refetchTables();
+    if (data?.event === 'waiter-called' || data?.tableName) {
+      const rawName = (data?.tableName || '01').split('_old_')[0].replace(/^Table\s*/i, '').replace(/^T-?/i, '');
+      const tableName = `T-${rawName}`;
+      toast.success(`🔔 Table ${tableName} called for a waiter!`, { duration: 6000, id: `call-${data?.tableId || Date.now()}` });
+      setWaiterCalls(prev => [
+        { id: Date.now(), tableName, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) },
+        ...prev.filter(c => c.tableName !== tableName).slice(0, 9)
+      ]);
+    }
   });
 
   const pendingApprovalOrders = allOrders.filter((o: any) =>
@@ -65,7 +99,10 @@ const Topbar = () => {
 
   const tablesNeedingCleaning = tables.filter((t: any) => t.status === 'needs_cleaning');
 
-  const totalNotifications = pendingApprovalOrders.length + tablesNeedingCleaning.length;
+  const totalNotifications = 
+    (isManagerOrOwner ? pendingApprovalOrders.length : 0) + 
+    tablesNeedingCleaning.length + 
+    waiterCalls.length;
 
   const toggleClock = async () => {
     try {
@@ -85,18 +122,48 @@ const Topbar = () => {
 
   const handleApproveOrder = async (orderId: string, e: React.MouseEvent) => {
     e.stopPropagation();
+    if (isOrderLocked(orderId)) return;
+    lockOrder(orderId);
+    setShowNotifications(false);
     try {
-      await api.patch(`/orders/${orderId}/status`, { status: 'sent' });
+      await api.put(`/orders/${orderId}/status`, { status: 'sent' });
       toast.success('Order Approved & Sent to Kitchen!');
       refetchOrders();
-    } catch (err) {
-      toast.error('Failed to approve order');
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to approve order');
+    } finally {
+      unlockOrder(orderId);
+    }
+  };
+
+  const handleConfirmReject = async (reason: string) => {
+    if (!rejectTargetOrder) return;
+    const orderId = rejectTargetOrder.id;
+    if (isOrderLocked(orderId)) return;
+    lockOrder(orderId);
+    setIsRejecting(true);
+    setShowNotifications(false);
+    try {
+      await api.put(`/orders/${orderId}/status`, { status: 'voided', rejectionReason: reason });
+      toast.error('Re-ordered items rejected');
+      refetchOrders();
+      setRejectTargetOrder(null);
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to reject order');
+    } finally {
+      setIsRejecting(false);
+      unlockOrder(orderId);
     }
   };
 
   const handleLogout = () => {
     logout();
     navigate('/login');
+  };
+
+  const dismissWaiterCall = (id: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setWaiterCalls(prev => prev.filter(c => c.id !== id));
   };
 
   return (
@@ -130,7 +197,7 @@ const Topbar = () => {
         </button>
 
         {/* ── FUNCTIONAL BELL NOTIFICATION BUTTON ── */}
-        <div className="relative">
+        <div className="relative" ref={notificationRef}>
           <button 
             onClick={() => setShowNotifications(!showNotifications)}
             className={`relative p-2 rounded-full transition-colors ${
@@ -170,7 +237,37 @@ const Topbar = () => {
               </div>
 
               <div className="max-h-80 overflow-y-auto custom-scrollbar divide-y divide-border-default">
-                {pendingApprovalOrders.map((order: any) => (
+                
+                {/* 🛎️ WAITER CALL NOTIFICATIONS (Highest Priority for Waiters & Staff) */}
+                {waiterCalls.map((call: any) => (
+                  <div 
+                    key={call.id}
+                    className="p-3.5 bg-brand-primary/5 hover:bg-brand-primary/10 transition-colors flex items-center justify-between"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-xl bg-status-error/15 text-status-error flex items-center justify-center animate-pulse">
+                        <PhoneCall className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-content-primary">
+                          Table {call.tableName} — Called Waiter
+                        </p>
+                        <p className="text-[11px] text-content-secondary mt-0.5">
+                          Assistance requested at {call.time}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={(e) => dismissWaiterCall(call.id, e)}
+                      className="px-2.5 py-1 bg-surface-card hover:bg-status-success hover:text-white border border-border-default rounded-lg text-[10px] font-bold text-content-primary transition-colors"
+                    >
+                      Attended ✓
+                    </button>
+                  </div>
+                ))}
+
+                {/* MANAGER / OWNER ONLY ORDER APPROVAL NOTIFICATIONS */}
+                {isManagerOrOwner && pendingApprovalOrders.map((order: any) => (
                   <div 
                     key={order.id}
                     onClick={() => {
@@ -195,17 +292,29 @@ const Topbar = () => {
                       {order.items?.length || 0} item(s) pending manager approval
                     </p>
 
-                    <div className="flex gap-2 mt-1">
+                    <div className="flex items-center gap-2 mt-1">
                       <button
+                        disabled={isOrderLocked(order.id)}
                         onClick={(e) => handleApproveOrder(order.id, e)}
-                        className="bg-status-success text-white text-[11px] font-bold px-3 py-1 rounded-md shadow-xs hover:bg-status-success/90"
+                        className="flex-1 bg-status-success text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-xs hover:bg-status-success/90 transition-colors flex items-center justify-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
                       >
-                        ✅ Approve Now
+                        <Check className="w-3.5 h-3.5 stroke-[3]" /> Approve
+                      </button>
+                      <button
+                        disabled={isOrderLocked(order.id)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setRejectTargetOrder(order);
+                        }}
+                        className="flex-1 bg-status-error-bg text-status-error border border-status-error/30 text-xs font-bold px-3 py-1.5 rounded-lg shadow-xs hover:bg-status-error hover:text-white transition-colors flex items-center justify-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <X className="w-3.5 h-3.5 stroke-[3]" /> Reject
                       </button>
                     </div>
                   </div>
                 ))}
 
+                {/* TABLES NEEDING CLEANING */}
                 {tablesNeedingCleaning.map((t: any) => (
                   <div 
                     key={t.id}
@@ -230,7 +339,7 @@ const Topbar = () => {
                   <div className="p-8 text-center flex flex-col items-center justify-center text-content-muted gap-2">
                     <CheckCircle className="w-8 h-8 text-status-success opacity-40" />
                     <p className="text-xs font-bold text-content-primary">All Caught Up!</p>
-                    <p className="text-[11px]">No active notifications or pending approvals right now.</p>
+                    <p className="text-[11px]">No active notifications or waiter calls right now.</p>
                   </div>
                 )}
               </div>
@@ -275,6 +384,13 @@ const Topbar = () => {
           </button>
         </div>
       </div>
+
+      <RejectionReasonModal
+        isOpen={!!rejectTargetOrder}
+        onClose={() => setRejectTargetOrder(null)}
+        onConfirm={handleConfirmReject}
+        isSubmitting={isRejecting}
+      />
     </header>
   );
 };

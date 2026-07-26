@@ -16,6 +16,7 @@ const CheckoutPage = () => {
     setPaymentMethod,
     paymentAmount,
     setPaymentAmount,
+    parsedPaymentAmount,
     searchQuery,
     setSearchQuery,
     discountPercent,
@@ -33,6 +34,7 @@ const CheckoutPage = () => {
     payDirectOrder,
     generateBill,
     processPayment,
+    closeTable,
     cancelSession,
     directOrders,
     selectedSession,
@@ -44,7 +46,9 @@ const CheckoutPage = () => {
     totalPaid,
     remainingAmount,
     toggleItemSelection,
-    filteredSessions
+    filteredSessions,
+    allActiveOrders,
+    onCashfreeSuccess
   } = useCheckout();
 
   return (
@@ -65,6 +69,7 @@ const CheckoutPage = () => {
         selectedSession={selectedSession}
         selectedDirectOrder={selectedDirectOrder}
         activeBill={activeBill}
+        allActiveOrders={allActiveOrders}
         sessionTotal={sessionTotal}
         sessionSubtotal={sessionSubtotal}
         sessionTax={sessionTax}
@@ -82,10 +87,12 @@ const CheckoutPage = () => {
         setPaymentMethod={setPaymentMethod}
         paymentAmount={paymentAmount}
         setPaymentAmount={setPaymentAmount}
+        parsedPaymentAmount={parsedPaymentAmount}
         setIsTransferModalOpen={setIsTransferModalOpen}
         setIsPrintModalOpen={setIsPrintModalOpen}
         generateBill={generateBill}
         processPayment={processPayment}
+        closeTable={closeTable}
         cancelSession={cancelSession}
         payDirectOrder={payDirectOrder}
         setIsCashfreeModalOpen={setIsCashfreeModalOpen}
@@ -100,30 +107,27 @@ const CheckoutPage = () => {
         />
       )}
 
+      {/* BUG 16: Use memoized onCashfreeSuccess callback to prevent interval leaks */}
       {isCashfreeModalOpen && (
         <CashfreeModal
           isOpen={isCashfreeModalOpen}
           onClose={() => setIsCashfreeModalOpen(false)}
-          amount={Number(paymentAmount) || remainingAmount}
+          amount={parsedPaymentAmount || remainingAmount}
           billId={activeBill?.id}
-          onSuccess={() => {
-            setIsCashfreeModalOpen(false);
-            if (activeBill) {
-              processPayment.mutate({ billId: activeBill.id, amount: Number(paymentAmount) || 0, method: paymentMethod });
-            } else if (selectedDirectOrder) {
-              payDirectOrder.mutate({ orderId: selectedDirectOrder.id, amount: Number(paymentAmount) || 0, method: paymentMethod });
-            }
-          }}
+          onSuccess={onCashfreeSuccess}
         />
       )}
 
-      {(activeBill || selectedDirectOrder) && (
+      {(activeBill || selectedDirectOrder || selectedSession) && (
         <PrintBillModal
           isOpen={isPrintModalOpen}
           onClose={() => setIsPrintModalOpen(false)}
-          bill={activeBill || selectedDirectOrder}
+          bill={activeBill}
+          session={selectedSession}
+          directOrder={selectedDirectOrder}
+          allActiveOrders={allActiveOrders}
           table={selectedSession?.table}
-          orderType={selectedSession?.orderType || selectedDirectOrder?.type}
+          orderType={selectedSession?.orderType || selectedDirectOrder?.type || 'dine_in'}
         />
       )}
     </div>

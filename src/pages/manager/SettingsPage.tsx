@@ -7,6 +7,29 @@ import toast from 'react-hot-toast';
 import { useAuthStore } from '@/stores/authStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 
+const SettingsSkeleton = () => (
+  <div className="space-y-6 max-w-4xl animate-pulse">
+    <div className="flex justify-between items-center">
+      <div className="space-y-2">
+        <div className="h-7 bg-surface-input rounded-md w-48" />
+        <div className="h-4 bg-surface-input rounded-md w-72" />
+      </div>
+      <div className="h-10 bg-surface-input rounded-xl w-28" />
+    </div>
+
+    <div className="bg-surface-card border border-border-default rounded-2xl p-6 space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {[1, 2, 3, 4, 5, 6].map((n) => (
+          <div key={n} className="space-y-2">
+            <div className="h-4 bg-surface-input rounded-md w-1/3" />
+            <div className="h-10 bg-surface-input rounded-xl w-full" />
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>
+);
+
 const SettingsPage = () => {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
@@ -80,7 +103,7 @@ const SettingsPage = () => {
     saveMutation.mutate(formData);
   };
 
-  if (isLoading) return <div className="p-8 text-center text-content-muted">Loading settings...</div>;
+  if (isLoading) return <SettingsSkeleton />;
 
   return (
     <div className="space-y-6 max-w-4xl">

@@ -28,7 +28,8 @@ export const OrderStatusCard: React.FC<OrderStatusCardProps> = ({
   onVoidOrder,
   onVoidItem
 }) => {
-  const timeElapsed = Math.floor((Date.now() - new Date(order.createdAt).getTime()) / 60000);
+  const startTime = (order as any).updatedAt || order.createdAt;
+  const timeElapsed = Math.floor((Date.now() - new Date(startTime).getTime()) / 60000);
   const isCritical = timeElapsed > 15;
   const relevantItems = order.items.filter((i: any) => ['sent', 'preparing', 'ready', 'ready_to_serve'].includes(i.status));
   const totalQty = relevantItems.reduce((a: number, c: any) => a + c.quantity, 0);

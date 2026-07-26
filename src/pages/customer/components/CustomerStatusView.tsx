@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle, Clock } from 'lucide-react';
+import { CheckCircle, Clock, AlertTriangle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '@/services/api';
 
@@ -24,7 +24,7 @@ export const CustomerStatusView: React.FC<CustomerStatusViewProps> = ({
   setWaiterCooldown,
   setBillCooldown,
 }) => {
-  const isPending = !activeOrder || activeOrder.status === 'pending_approval';
+  const hasPendingItems = activeOrder && activeOrder.items.some((i: any) => i.status === 'pending_approval');
   const isCooking = activeOrder && activeOrder.items.some((i: any) => i.status === 'preparing' || i.status === 'sent');
   const isReady = activeOrder && activeOrder.items.every((i: any) => ['ready', 'ready_to_serve', 'served', 'voided'].includes(i.status));
 
@@ -94,17 +94,17 @@ export const CustomerStatusView: React.FC<CustomerStatusViewProps> = ({
                 </div>
               ) : (
                 <div className="flex items-center gap-3">
-                  <div className={`w-6 h-6 rounded-full ${!isPending ? 'bg-status-success' : 'bg-brand-primary animate-pulse'} text-white flex items-center justify-center text-xs`}>
-                    {!isPending ? '✓' : '⏳'}
+                  <div className={`w-6 h-6 rounded-full ${hasPendingItems ? 'bg-brand-primary animate-pulse' : 'bg-status-success'} text-white flex items-center justify-center text-xs`}>
+                    {hasPendingItems ? '⏳' : '✓'}
                   </div>
-                  <span className={`font-medium ${isPending ? 'text-brand-primary' : 'text-content-primary'}`}>
-                    {!isPending ? 'Approved' : 'Wait for Approval'}
+                  <span className={`font-medium ${hasPendingItems ? 'text-brand-primary font-bold' : 'text-content-primary'}`}>
+                    {hasPendingItems ? 'New Items Pending Approval' : 'Order Approved'}
                   </span>
                 </div>
               )}
 
-              {/* 3. Cooking Status */}
-              {!isPending && activeOrder?.status !== 'voided' && (
+              {/* 3. Cooking & Item Statuses (Always Visible for Active Orders) */}
+              {activeOrder?.status !== 'voided' && (
                 <div className="flex flex-col gap-3 pt-2">
                   <div className="flex items-center gap-3">
                     <div className="w-6 h-6 rounded-full bg-status-success text-white flex items-center justify-center text-xs">
@@ -115,15 +115,23 @@ export const CustomerStatusView: React.FC<CustomerStatusViewProps> = ({
 
                   <div className="ml-9 space-y-3 bg-surface-bg p-3 rounded-lg border border-border-default">
                     {activeOrder.items.map((item: any) => {
+                      const isItemVoided = item.status === 'voided';
                       const isItemReady = ['ready', 'ready_to_serve', 'served'].includes(item.status);
                       const isItemCooking = ['preparing', 'sent'].includes(item.status);
+                      const rejectionReason = item.metadata?.rejectionReason || item.notes || 'Item Out of Stock';
+
                       return (
-                        <div key={item.id} className="flex justify-between items-center border-b border-border-default/50 pb-2 last:border-0 last:pb-0">
+                        <div key={item.id} className={`flex justify-between items-center border-b border-border-default/50 pb-2 last:border-0 last:pb-0 ${isItemVoided ? 'opacity-85' : ''}`}>
                           <div className="flex items-center gap-2">
-                            <span className="text-sm font-semibold">{item.quantity}x</span>
-                            <span className="text-sm text-content-secondary">{item.item.name}</span>
+                            <span className={`text-sm font-semibold ${isItemVoided ? 'line-through text-content-muted' : ''}`}>{item.quantity}x</span>
+                            <span className={`text-sm ${isItemVoided ? 'line-through text-content-muted' : 'text-content-secondary'}`}>{item.item?.name || 'Order Item'}</span>
                           </div>
-                          {isItemReady ? (
+                          {isItemVoided ? (
+                            <span className="text-[11px] font-bold px-2 py-0.5 bg-status-error-bg text-status-error border border-status-error/30 rounded-full flex items-center gap-1 shadow-xs" title={`Reason: ${rejectionReason}`}>
+                              <AlertTriangle className="w-3 h-3 text-status-error flex-shrink-0" />
+                              <span className="truncate max-w-[140px]">Rejected: {rejectionReason}</span>
+                            </span>
+                          ) : isItemReady ? (
                             <span className="text-xs font-bold px-2 py-1 bg-status-success-bg text-status-success rounded-full flex items-center gap-1">
                               <CheckCircle className="w-3 h-3" /> Ready
                             </span>
@@ -164,9 +172,16 @@ export const CustomerStatusView: React.FC<CustomerStatusViewProps> = ({
             </button>
             <button
               disabled={waiterCooldown > 0}
-              onClick={() => {
-                toast.success('Waiter has been notified and will be here shortly!');
-                setWaiterCooldown(120);
+              onClick={async () => {
+                try {
+                  if (tableId) {
+                    await api.post(`/tables/${tableId}/call-waiter`);
+                  }
+                  toast.success('Waiter has been notified! Staff will be at your table shortly.');
+                  setWaiterCooldown(60);
+                } catch (err) {
+                  toast.error('Failed to notify waiter. Please try again.');
+                }
               }}
               className={`flex-1 border py-2.5 rounded-lg text-sm font-bold shadow-sm flex items-center justify-center gap-2 transition-colors ${
                 waiterCooldown > 0

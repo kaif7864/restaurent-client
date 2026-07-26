@@ -33,7 +33,8 @@ export const KDSOrderCard: React.FC<KDSOrderCardProps> = ({
   updateItemStatus,
   setSelectedRecipeItem
 }) => {
-  const timeElapsed = Math.floor((new Date().getTime() - new Date(order.createdAt).getTime()) / 60000);
+  const startTime = (order as any).updatedAt || order.createdAt;
+  const timeElapsed = Math.floor((new Date().getTime() - new Date(startTime).getTime()) / 60000);
   const isCritical = timeElapsed > 15;
   const isSelected = idx === selectedIndex;
   const relevantItems = order.items.filter((i: OrderItem) => ['sent', 'preparing', 'ready'].includes(i.status));

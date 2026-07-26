@@ -101,7 +101,10 @@ export const useCustomerMenu = (tableId: string, customerSession: { name: string
         if (res.data.success && res.data.data.length > 0) {
           const latestOrder = res.data.data[0];
 
-          if (latestOrder.status === 'voided') {
+          if (latestOrder.status === 'paid' || latestOrder.bill?.status === 'paid' || latestOrder.isPaid) {
+            setReceiptOrder(latestOrder);
+            setView('receipt');
+          } else if (latestOrder.status === 'voided') {
             if (ignoredVoidedOrdersRef.current.includes(latestOrder.id)) {
               setActiveOrder(null);
             } else {
@@ -126,8 +129,17 @@ export const useCustomerMenu = (tableId: string, customerSession: { name: string
     };
 
     fetchOrderStatus(); // initial fetch
-    const interval = setInterval(fetchOrderStatus, 5000); // poll every 5s
-    return () => clearInterval(interval);
+    const interval = setInterval(fetchOrderStatus, 3000); // poll every 3s
+    
+    const handleOrderUpdated = () => {
+      fetchOrderStatus();
+    };
+    window.addEventListener('order-updated', handleOrderUpdated);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('order-updated', handleOrderUpdated);
+    };
   }, [tableId, customerSession]);
 
   const filteredItems = menuItems.filter(item => {
@@ -157,8 +169,13 @@ export const useCustomerMenu = (tableId: string, customerSession: { name: string
     });
   };
 
+  const [isPlacingOrder, setIsPlacingOrder] = useState(false);
+  const isSubmittingRef = useRef(false);
+
   const placeOrder = async () => {
-    if (cartItemCount === 0) return;
+    if (isSubmittingRef.current || cartItemCount === 0) return;
+    isSubmittingRef.current = true;
+    setIsPlacingOrder(true);
     try {
       const itemsPayload = Object.entries(cart).map(([id, qty]) => {
         const item = menuItems.find(i => i.id === id);
@@ -179,6 +196,9 @@ export const useCustomerMenu = (tableId: string, customerSession: { name: string
       setView('status');
     } catch (err) {
       toast.error('Failed to place order. Please try again.');
+    } finally {
+      isSubmittingRef.current = false;
+      setIsPlacingOrder(false);
     }
   };
 
@@ -207,6 +227,7 @@ export const useCustomerMenu = (tableId: string, customerSession: { name: string
     cartTotal,
     cartItemCount,
     updateCart,
-    placeOrder
+    placeOrder,
+    isPlacingOrder
   };
 };

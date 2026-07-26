@@ -168,7 +168,7 @@ function App() {
             <Route path="checkout" element={<CheckoutPage />} />
           </Route>
         </Routes>
-        <Toaster position={APP_CONFIG.toast.position} toastOptions={{ duration: APP_CONFIG.toast.duration }} />
+        <Toaster containerStyle={{ zIndex: 999999 }} position={APP_CONFIG.toast.position} toastOptions={{ duration: APP_CONFIG.toast.duration }} />
       </Router>
     </ErrorBoundary>
   );

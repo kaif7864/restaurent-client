@@ -1,16 +1,33 @@
 import React from 'react';
 import { useCustomerMenu } from './hooks/useCustomerMenu';
-import { ShoppingCart, LogOut, Search, Plus, Minus, Clock, CheckCircle } from 'lucide-react';
+import { ShoppingCart, LogOut, Search, Plus, Minus, Clock, CheckCircle, Loader2 } from 'lucide-react';
 import { CustomerStatusView } from './components/CustomerStatusView';
 import { CustomerReceiptView } from './components/CustomerReceiptView';
 import { CustomerRejectedView } from './components/CustomerRejectedView';
 import { CustomerExpiredView } from './components/CustomerExpiredView';
+import { CustomerCartView } from './components/CustomerCartView';
 
 interface CustomerMenuProps {
   tableId: string;
   customerSession: { name: string; phone: string; token: string };
   onLogout: () => void;
 }
+
+const CustomerMenuSkeleton = () => (
+  <div className="space-y-4 animate-pulse">
+    {[1, 2, 3, 4, 5].map((n) => (
+      <div key={n} className="bg-surface-card rounded-2xl p-3 flex gap-3 border border-border-default shadow-xs">
+        <div className="w-24 h-24 bg-surface-input rounded-xl flex-shrink-0" />
+        <div className="flex-1 space-y-2.5 py-1">
+          <div className="h-4 bg-surface-input rounded-md w-3/4" />
+          <div className="h-3 bg-surface-input rounded-md w-1/2" />
+          <div className="h-3 bg-surface-input rounded-md w-1/4" />
+          <div className="h-7 bg-surface-input rounded-lg w-24 mt-2" />
+        </div>
+      </div>
+    ))}
+  </div>
+);
 
 const CustomerMenu: React.FC<CustomerMenuProps> = ({ tableId, customerSession, onLogout }) => {
   const {
@@ -38,7 +55,8 @@ const CustomerMenu: React.FC<CustomerMenuProps> = ({ tableId, customerSession, o
     cartTotal,
     cartItemCount,
     updateCart,
-    placeOrder
+    placeOrder,
+    isPlacingOrder
   } = useCustomerMenu(tableId, customerSession);
 
   // ─── CART VIEW ───────────────────────────────────────────────────────────────
@@ -112,9 +130,18 @@ const CustomerMenu: React.FC<CustomerMenuProps> = ({ tableId, customerSession, o
           <div className="fixed bottom-0 left-0 right-0 max-w-md mx-auto p-4 bg-white border-t border-border-default shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] z-20">
             <button 
               onClick={placeOrder}
-              className="w-full py-3.5 bg-brand-primary text-white rounded-xl font-bold hover:bg-brand-secondary transition-all shadow-md flex items-center justify-center gap-2"
+              disabled={isPlacingOrder}
+              className="w-full py-3.5 bg-brand-primary text-white rounded-xl font-bold hover:bg-brand-secondary transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.98]"
             >
-              <CheckCircle className="w-5 h-5" /> Place Order
+              {isPlacingOrder ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" /> Placing Order...
+                </>
+              ) : (
+                <>
+                  <CheckCircle className="w-5 h-5" /> Place Order
+                </>
+              )}
             </button>
           </div>
         )}
@@ -232,8 +259,14 @@ const CustomerMenu: React.FC<CustomerMenuProps> = ({ tableId, customerSession, o
 
       {/* Menu Items */}
       <div className="p-4 space-y-4">
-        {filteredItems.length === 0 ? (
-          <p className="text-center text-content-secondary py-10">No items found.</p>
+        {isLoading ? (
+          <CustomerMenuSkeleton />
+        ) : filteredItems.length === 0 ? (
+          <div className="text-center text-content-secondary py-16 space-y-2">
+            <span className="text-4xl block">🍲</span>
+            <p className="font-bold text-sm text-content-primary">No items found</p>
+            <p className="text-xs text-content-muted">Try searching for something else or change category.</p>
+          </div>
         ) : (
           filteredItems.map(item => (
             <div key={item.id} className="bg-surface-card rounded-2xl p-3 flex gap-3 border border-border-default shadow-sm hover:shadow-md transition-shadow">

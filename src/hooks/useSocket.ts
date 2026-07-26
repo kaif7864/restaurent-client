@@ -7,37 +7,36 @@ const SOCKET_URL = import.meta.env.DEV
 
 export const useSocket = (onOrderUpdate?: (data: any) => void) => {
   const socketRef = useRef<Socket | null>(null);
+  const cbRef = useRef(onOrderUpdate);
+  cbRef.current = onOrderUpdate;
 
   useEffect(() => {
     const socket = io(SOCKET_URL, {
       transports: ['websocket', 'polling'],
+      reconnection: true,
+      reconnectionAttempts: 10,
     });
 
     socketRef.current = socket;
 
-    socket.on('connect', () => {
-      console.log('⚡ Connected to Socket.io server:', socket.id);
-    });
+    const handleOrderEvent = (data: any) => {
+      if (cbRef.current) {
+        cbRef.current(data);
+      }
+    };
 
-    if (onOrderUpdate) {
-      socket.on('order:created', (data) => {
-        window.dispatchEvent(new CustomEvent('order-updated'));
-        onOrderUpdate(data);
-      });
-      socket.on('order:updated', (data) => {
-        window.dispatchEvent(new CustomEvent('order-updated'));
-        onOrderUpdate(data);
-      });
-      socket.on('order-updated', (data) => {
-        window.dispatchEvent(new CustomEvent('order-updated'));
-        onOrderUpdate(data);
-      });
-    }
+    socket.on('order:created', handleOrderEvent);
+    socket.on('order:updated', handleOrderEvent);
+    socket.on('waiter:called', (data: any) => {
+      if (cbRef.current) {
+        cbRef.current({ event: 'waiter-called', ...data });
+      }
+    });
 
     return () => {
       socket.disconnect();
     };
-  }, [onOrderUpdate]);
+  }, []);
 
   return socketRef.current;
 };

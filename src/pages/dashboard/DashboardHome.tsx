@@ -1,19 +1,21 @@
 import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import api from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
 import { Card } from '@/components/ui/Card';
 import { DashboardSkeleton } from '@/components/ui/Skeleton';
 import ZReportModal from '@/components/modals/ZReportModal';
 import OrderDetailModal from '@/components/modals/OrderDetailModal';
+import RejectionReasonModal from '@/components/modals/RejectionReasonModal';
 import { 
   Users, Activity, DollarSign, Clock, LayoutGrid, 
   ShoppingCart, CheckCircle, RefreshCw, TrendingUp,
   Bell, ChefHat, ArrowUpRight, Wallet, TableIcon, Sparkles,
-  ArrowRight, ShieldAlert, AlertCircle, ChevronRight
+  ArrowRight, ShieldAlert, AlertCircle, ChevronRight, Check, X, Loader2
 } from 'lucide-react';
 import { APP_CONFIG } from '@/config/app.config';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { useOrderLockStore } from '@/stores/orderLockStore';
 import { useSocket } from '@/hooks/useSocket';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -106,10 +108,49 @@ const DashboardHome = () => {
     enabled: APP_CONFIG.features.reservations,
   });
 
-  // WebSocket Live Updates
+  const { lockOrder, unlockOrder, isOrderLocked } = useOrderLockStore();
+  const [rejectTargetOrder, setRejectTargetOrder] = useState<any>(null);
+
+  const approveOrder = useMutation({
+    mutationFn: async (orderId: string) => {
+      lockOrder(orderId);
+      return api.put(`/orders/${orderId}/status`, { status: 'sent' });
+    },
+    onSuccess: () => {
+      refO();
+      toast.success('Order approved & sent to kitchen!');
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.message || 'Failed to approve order');
+    },
+    onSettled: (_, __, orderId) => {
+      unlockOrder(orderId);
+      refO();
+    }
+  });
+
+  const rejectOrder = useMutation({
+    mutationFn: async ({ orderId, reason }: { orderId: string; reason?: string }) => {
+      lockOrder(orderId);
+      return api.put(`/orders/${orderId}/status`, { status: 'voided', rejectionReason: reason });
+    },
+    onSuccess: () => {
+      refO();
+      toast.error('Re-ordered items rejected');
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.message || 'Failed to reject order');
+    },
+    onSettled: (_, __, variables) => {
+      const id = typeof variables === 'string' ? variables : variables.orderId;
+      unlockOrder(id);
+      refO();
+    }
+  });
+
+  // WebSocket Live Updates (Silent refetch, no duplicate toast)
   useSocket(() => {
     refO(); refT(); refM();
-    toast.success('⚡ Live operations updated', { id: 'socket', duration: 1500 });
   });
 
   // Numbers & States
@@ -139,8 +180,8 @@ const DashboardHome = () => {
         <div className="relative overflow-hidden bg-gradient-to-r from-surface-card via-surface-card to-surface-elevated border border-border-default rounded-3xl p-6 sm:p-8 shadow-sm">
           <div className="absolute top-0 right-0 -mt-12 -mr-12 w-64 h-64 bg-brand-primary/10 rounded-full blur-3xl pointer-events-none" />
           
-          <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-            <div className="space-y-1.5">
+          <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 min-h-[100px]">
+            <div className="space-y-1.5 flex-1 min-w-0">
               <div className="flex items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-status-success-bg text-status-success border border-status-success/20">
                   <span className="w-2 h-2 rounded-full bg-status-success animate-ping" />
@@ -151,20 +192,20 @@ const DashboardHome = () => {
                 </span>
               </div>
 
-              <h1 className="text-3xl sm:text-4xl font-black font-display text-content-primary tracking-tight">
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black font-display text-content-primary tracking-tight truncate">
                 {greeting}, <span className="text-brand-primary">{user?.name}</span> 👋
               </h1>
-              <p className="text-content-secondary text-sm font-medium">
+              <p className="text-content-secondary text-xs sm:text-sm font-medium truncate">
                 Here is your live floor activity, kitchen queue, and restaurant status.
               </p>
             </div>
 
-            {/* Actions & Alerts Group */}
-            <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+            {/* Actions & Alerts Group (Fixed Row & Height to Prevent Layout Shift) */}
+            <div className="flex items-center gap-2.5 shrink-0 self-stretch md:self-center">
               {pending > 0 && (
                 <button
                   onClick={() => navigate('/order-status')}
-                  className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-gradient-to-r from-status-error to-red-600 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-lg shadow-status-error/20 hover:scale-105 transition-all animate-pulse"
+                  className="flex items-center justify-center gap-2 bg-gradient-to-r from-status-error to-red-600 text-white px-3.5 h-10 rounded-xl text-xs font-bold shadow-md shadow-status-error/20 hover:scale-105 transition-all animate-pulse whitespace-nowrap"
                 >
                   <Bell className="w-4 h-4" />
                   <span>{pending} Pending Approval</span>
@@ -173,7 +214,7 @@ const DashboardHome = () => {
 
               <button
                 onClick={() => { refM(); refT(); refO(); refW(); toast.success('Live operations synced!'); }}
-                className="p-2.5 bg-surface-card hover:bg-surface-elevated border border-border-default rounded-xl text-content-secondary hover:text-content-primary shadow-xs transition-colors"
+                className="h-10 w-10 flex items-center justify-center bg-surface-card hover:bg-surface-elevated border border-border-default rounded-xl text-content-secondary hover:text-content-primary shadow-xs transition-colors shrink-0"
                 title="Refresh Live Operations"
               >
                 <RefreshCw className="w-4 h-4" />
@@ -182,7 +223,7 @@ const DashboardHome = () => {
               {canFinancials && (
                 <button
                   onClick={() => setZOpen(true)}
-                  className="flex-1 md:flex-none bg-brand-primary hover:bg-brand-secondary text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-md shadow-brand-primary/20 hover:shadow-xl transition-all"
+                  className="h-10 bg-brand-primary hover:bg-brand-primary/90 text-white px-4 rounded-xl text-xs font-bold shadow-sm hover:shadow-md transition-all whitespace-nowrap"
                 >
                   Generate Z-Report
                 </button>
@@ -292,16 +333,22 @@ const DashboardHome = () => {
                   activeOrders.slice(0, 7).map((order: any) => {
                     const statusBadge = ORDER_STATUS[order.status] || ORDER_STATUS['active'];
                     const itemCount = order.items?.length || 0;
+                    const isPendingApproval = order.status === 'pending_approval' || (order.items || []).some((i: any) => i.status === 'pending_approval');
 
                     return (
                       <div 
                         key={order.id}
                         onClick={() => setSelectedOrder(order)}
-                        className="group flex items-center justify-between p-4 bg-surface-bg hover:bg-surface-elevated border border-border-default hover:border-brand-primary/40 rounded-2xl transition-all duration-300 cursor-pointer shadow-xs"
+                        className="group flex items-center justify-between p-4 bg-surface-bg hover:bg-surface-elevated border border-border-default hover:border-brand-primary/40 rounded-2xl transition-all duration-200 cursor-pointer shadow-xs active:scale-[0.99] active:bg-surface-elevated"
                       >
                         <div className="flex items-center gap-4 min-w-0">
-                          <div className="w-11 h-11 rounded-2xl bg-surface-card border border-border-default group-hover:border-brand-primary/30 flex items-center justify-center font-black text-brand-primary text-sm flex-shrink-0 group-hover:scale-105 transition-transform">
-                            {order.table?.name ? `T${order.table.name}` : 'POS'}
+                          <div className="min-w-[48px] px-2 h-11 rounded-2xl bg-surface-card border border-border-default group-hover:border-brand-primary/40 flex items-center justify-center font-black text-brand-primary text-xs whitespace-nowrap overflow-hidden flex-shrink-0 group-hover:scale-105 transition-transform shadow-xs">
+                            {(() => {
+                              if (!order.table?.name) return 'POS';
+                              const tName = String(order.table.name).toUpperCase().trim();
+                              if (tName.startsWith('T-') || tName.startsWith('T')) return tName;
+                              return `T-${tName}`;
+                            })()}
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
@@ -319,10 +366,45 @@ const DashboardHome = () => {
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-4 flex-shrink-0">
-                          <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${statusBadge.color}`}>
-                            {statusBadge.label}
-                          </span>
+                        <div className="flex items-center gap-3 flex-shrink-0" onClick={(e) => isPendingApproval && e.stopPropagation()}>
+                          {isPendingApproval ? (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  approveOrder.mutate(order.id);
+                                }}
+                                disabled={isOrderLocked(order.id)}
+                                title="Approve & Send to Kitchen"
+                                className="w-8 h-8 rounded-xl bg-status-success-bg text-status-success hover:bg-status-success hover:text-white border border-status-success/30 flex items-center justify-center transition-all duration-150 shadow-xs active:scale-90 disabled:opacity-50 disabled:cursor-not-allowed"
+                              >
+                                {isOrderLocked(order.id) && approveOrder.variables === order.id ? (
+                                  <Loader2 className="w-4 h-4 animate-spin text-status-success" />
+                                ) : (
+                                  <Check className="w-4 h-4 stroke-[3]" />
+                                )}
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setRejectTargetOrder(order);
+                                }}
+                                disabled={isOrderLocked(order.id)}
+                                title="Reject Pending Items"
+                                className="w-8 h-8 rounded-xl bg-status-error-bg text-status-error hover:bg-status-error hover:text-white border border-status-error/30 flex items-center justify-center transition-all duration-150 shadow-xs active:scale-90 disabled:opacity-50 disabled:cursor-not-allowed"
+                              >
+                                {isOrderLocked(order.id) ? (
+                                  <Loader2 className="w-4 h-4 animate-spin text-status-error" />
+                                ) : (
+                                  <X className="w-4 h-4 stroke-[3]" />
+                                )}
+                              </button>
+                            </div>
+                          ) : (
+                            <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${statusBadge.color}`}>
+                              {statusBadge.label}
+                            </span>
+                          )}
                           <span className="text-sm font-black font-display text-content-primary">
                             {fmt(order.total)}
                           </span>
@@ -548,6 +630,18 @@ const DashboardHome = () => {
         onClose={() => setSelectedOrder(null)} 
         order={selectedOrder}
         onRefresh={refO}
+      />
+
+      <RejectionReasonModal
+        isOpen={!!rejectTargetOrder}
+        onClose={() => setRejectTargetOrder(null)}
+        onConfirm={(reason) => {
+          if (rejectTargetOrder) {
+            rejectOrder.mutate({ orderId: rejectTargetOrder.id, reason });
+            setRejectTargetOrder(null);
+          }
+        }}
+        isSubmitting={rejectOrder.isPending}
       />
     </div>
   );

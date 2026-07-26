@@ -15,6 +15,7 @@ interface Order {
   orderType: string;
   status: string;
   createdAt: string;
+  updatedAt?: string;
   items: OrderItem[];
   table?: { name: string };
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Minus, Plus, ShoppingCart, CheckCircle } from 'lucide-react';
+import { Minus, Plus, ShoppingCart, CheckCircle, Loader2 } from 'lucide-react';
 
 interface CustomerCartViewProps {
   cart: Record<string, number>;
@@ -9,6 +9,7 @@ interface CustomerCartViewProps {
   cartTotal: number;
   placeOrder: () => void;
   setView: (view: any) => void;
+  isPlacingOrder?: boolean;
 }
 
 export const CustomerCartView: React.FC<CustomerCartViewProps> = ({
@@ -18,7 +19,8 @@ export const CustomerCartView: React.FC<CustomerCartViewProps> = ({
   cartItemCount,
   cartTotal,
   placeOrder,
-  setView
+  setView,
+  isPlacingOrder
 }) => {
   return (
       <div className="min-h-screen bg-surface-bg flex flex-col max-w-md mx-auto shadow-2xl relative">
@@ -89,9 +91,18 @@ export const CustomerCartView: React.FC<CustomerCartViewProps> = ({
           <div className="fixed bottom-0 left-0 right-0 max-w-md mx-auto p-4 bg-white border-t border-border-default shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] z-20">
             <button 
               onClick={placeOrder}
-              className="w-full py-3.5 bg-brand-primary text-white rounded-xl font-bold hover:bg-brand-secondary transition-all shadow-md flex items-center justify-center gap-2"
+              disabled={isPlacingOrder}
+              className="w-full py-3.5 bg-brand-primary text-white rounded-xl font-bold hover:bg-brand-secondary transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <CheckCircle className="w-5 h-5" /> Place Order
+              {isPlacingOrder ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" /> Placing Order...
+                </>
+              ) : (
+                <>
+                  <CheckCircle className="w-5 h-5" /> Place Order
+                </>
+              )}
             </button>
           </div>
         )}
